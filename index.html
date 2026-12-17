@@ -64,7 +64,8 @@ const say=t=>{const m=$('msg');if(m)m.textContent=t};
 const end=()=>new Date(M.y,M.m+1,1).getTime(),inM=d=>d>=new Date(M.y,M.m,1).getTime()&&d<end();
 try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){canSave=false}
 S.c.forEach(c=>{if(!c.u)c.u=(fresh().c.find(x=>x.id===c.id)||{}).u||[]});
-const save=()=>{if(canSave)try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{S.m=Date.now();write();later()};
+const write=()=>{if(canSave)try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';');
 const fmt=v=>(v/100).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
 const cents=v=>Math.round(parseFloat(String(v).replace(/\s/g,'').replace(',','.'))*100)||0;
@@ -107,7 +108,7 @@ function render(){
 
 function applyBg(){const i=getBg(),v='color-mix(in srgb,var(--bg) 55%,transparent)';document.body.style.background=i.startsWith('data:image/')?`linear-gradient(${v},${v}),url("${i}") center/cover fixed`:''}
 function lockScreen(){$('app').innerHTML=`<header>${logo}<h1>Кубышка<small>закрыта на замок</small></h1></header><div class="shelf" style="--c:#a87bff;margin-top:20px"><label>Пароль<input id="lp" type="password" style="width:100%"></label><p id="msg" class="neg"></p><div class="row"><button data-a="enter" class="main">Войти</button>${S.fp?'<button data-a="touch">👆 Отпечаток</button>':''}</div><p><small>Забыли пароль? Введите СТЕРЕТЬ: все данные приложения будут удалены.</small></p></div>`}
-function settings(){$('app').innerHTML=`<header>${logo}<h1>Настройки</h1></header><h2>Вход</h2><div class="row"><button data-a="setpw">${S.ah?'Изменить или убрать пароль':'Задать пароль'}</button><button data-a="finger">${S.fp?'Отключить отпечаток':'👆 Включить отпечаток'}</button></div><p id="msg" class="neg"></p><h2>Названия полей</h2><div class="row"><button data-a="labels">Изменить названия</button></div><h2>Фон</h2><label>Выбрать картинку или фото<input id="file" type="file" accept="image/*" style="width:100%"></label><div class="row"><button data-a="nobg">Убрать фон</button><button data-a="home" class="main">Готово</button></div>`}
+function settings(){$('app').innerHTML=`<header>${logo}<h1>Настройки</h1></header><h2>Вход</h2><div class="row"><button data-a="setpw">${S.ah?'Изменить или убрать пароль':'Задать пароль'}</button><button data-a="finger">${S.fp?'Отключить отпечаток':'👆 Включить отпечаток'}</button></div><p id="msg" class="neg"></p><h2>Названия полей</h2><div class="row"><button data-a="labels">Изменить названия</button></div><h2>Синхронизация</h2><div class="row">${getCfg()?'<button data-a="now" class="main">Синхронизировать</button><button data-a="off">Отключить</button>':'<button data-a="connect">Подключить</button>'}</div><p id="st">${esc(status)}</p><h2>Фон</h2><label>Выбрать картинку или фото<input id="file" type="file" accept="image/*" style="width:100%"></label><div class="row"><button data-a="nobg">Убрать фон</button><button data-a="home" class="main">Готово</button></div>`}
 function setBg(file){const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,1200/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);try{localStorage.setItem(BG,c.toDataURL('image/jpeg',.7));render()}catch(e){say('Не получилось сохранить: мало места. Выберите картинку поменьше.')}};img.onerror=()=>say('Этот файл не открывается как картинка.');img.src=u}
 function buyForm(id){const c=cat(id),u=c.u||[];
  const row=()=>`<div class="item shelf" style="--c:#a87bff;margin-top:10px">${u.length?`<label>Подкатегория<select class="s">${u.map(x=>`<option>${esc(x)}</option>`).join('')}<option value="">Без подкатегории</option></select></label>`:''}<label>${esc(S.la||'Сумма, €')}<input class="a" inputmode="decimal"></label><label>${esc(c.ln||S.ln||'Что купили')}<input class="n"></label></div>`;
@@ -131,19 +132,52 @@ function decorate(){const e=$('f_e'),u=$('f_u');if(!e||!u)return;
 function presets(){$('box').innerHTML=`<h2>Новая категория</h2><div class="months">${P.map((p,i)=>`<button style="--c:${COL[i%6]}" data-i="${i}">${p[0]}<br>${p[1]}</button>`).join('')}</div><div class="row"><button id="no">Закрыть</button><button id="own" class="main">Своя категория</button></div>`;
  $('box').querySelectorAll('[data-i]').forEach(b=>{b.style.padding='12px 2px';b.style.fontSize='13px';b.onclick=()=>act.edit(undefined,P[b.dataset.i])});
  $('m').style.display='flex';$('no').onclick=close;$('own').onclick=()=>act.edit()}
+
+const SK='kubyshka_sync',FN='kubyshka.enc';
+let busy=false,timer=0,status='';
+const getCfg=()=>{try{return JSON.parse(localStorage.getItem(SK))}catch(e){return null}};
+const setCfg=v=>{try{v?localStorage.setItem(SK,JSON.stringify(v)):localStorage.removeItem(SK)}catch(e){}};
+function later(){clearTimeout(timer);if(getCfg())timer=setTimeout(sync,2500)}
+const te=t=>new TextEncoder().encode(t);
+const key=async(p,salt)=>crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:200000,hash:'SHA-256'},await crypto.subtle.importKey('raw',te(p),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+async function seal(obj,p){const salt=rnd().slice(0,16),iv=rnd().slice(0,12),d=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(p,salt),te(JSON.stringify(obj)));let t='';new Uint8Array(d).forEach(b=>t+=String.fromCharCode(b));return JSON.stringify({s:b64(salt),i:b64(iv),d:btoa(t)})}
+async function unseal(text,p){const j=JSON.parse(text),d=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb(j.i)},await key(p,unb(j.s)),unb(j.d));return JSON.parse(new TextDecoder().decode(d))}
+async function api(c,path,method='GET',body){const r=await fetch('https://api.github.com/gists'+path,{method,cache:'no-store',headers:{Authorization:'Bearer '+c.t,Accept:'application/vnd.github+json'},body:body&&JSON.stringify(body)});if(!r.ok)throw new Error(r.status===401?'Ключ доступа не принят':'GitHub ответил ошибкой '+r.status);return r.json()}
+async function pull(c){if(!c.id){const l=await api(c,'?per_page=100'),g=l.find(x=>x.files[FN]);if(!g)return null;c.id=g.id}
+ const f=(await api(c,'/'+c.id)).files[FN];const text=f.truncated?await(await fetch(f.raw_url,{cache:'no-store'})).text():f.content;
+ try{return await unseal(text,c.p)}catch(e){throw new Error('Неверный пароль синхронизации')}}
+async function push(c){const m=S.m,body={public:false,description:'Кубышка',files:{[FN]:{content:await seal(S,c.p)}}};const g=await api(c,c.id?'/'+c.id:'',c.id?'PATCH':'POST',body);c.id=g.id;c.base=m;setCfg(c)}
+function take(c,r){const t=S.t,fp=S.fp;S=r;S.t=t;S.fp=fp;c.base=r.m;setCfg(c);write();render()}
+function note(t){status=t;const e=$('st');if(e)e.textContent=t}
+async function sync(){const c=getCfg();if(!c||busy)return;busy=true;note('Синхронизация…');
+ try{if(!S.m){S.m=S.o.length?Date.now():0;write()}
+  const r=await pull(c),base=c.base||0,mine=S.m!==base,theirs=r&&r.m!==base;
+  if(!r){if(!S.m)S.m=Date.now();await push(c)}
+  else if(r.m===S.m){c.base=r.m;setCfg(c)}
+  else if(mine&&theirs){if(!modal()&&!(S.ah&&!authed))conflict(c,r)}
+  else if(theirs){if(!modal())take(c,r)}
+  else if(mine)await push(c);
+  note('Синхронизировано в '+new Date().toLocaleTimeString('ru-RU'))}
+ catch(e){note(navigator.onLine===false?'Нет интернета, отправлю позже':e.message)}
+ busy=false}
+function conflict(c,r){const when=m=>new Date(m).toLocaleString('ru-RU');
+ $('box').innerHTML=`<h2>Данные различаются</h2><p>Здесь и в облаке есть разные изменения. Какую версию оставить? Вторая будет заменена.</p><p>Это устройство: ${when(S.m)}, записей: ${S.o.length}<br>Облако: ${when(r.m)}, записей: ${r.o.length}</p><div class="row"><button id="mine">Это устройство</button><button id="cloud">Облако</button></div><div class="row"><button id="no">Решить позже</button></div>`;
+ $('m').style.display='flex';$('no').onclick=close;
+ $('cloud').onclick=()=>{close();take(c,r)};
+ $('mine').onclick=async()=>{close();try{await push(c);note('Отправлено в облако')}catch(e){note(e.message)}}}
 function form(title,fields,ok,btn='Сохранить'){
  $('box').innerHTML=`<h2>${esc(title)}</h2>`+fields.map(([k,l,v='',opts])=>`<label>${l}${opts?`<select id="f_${k}">${opts.map(o=>`<option value="${esc(o[0])}" ${o[0]===v?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`:k==='data'?`<textarea id="f_${k}" rows="6">${esc(v)}</textarea>`:`<input id="f_${k}" value="${esc(v)}" ${k.startsWith('pw')?'type="password"':''} ${k==='a'||k==='g'?'inputmode="decimal"':''}>`}</label>`).join('')+`<p id="err" class="neg"></p><div class="row"><button id="no">Закрыть</button><button id="yes" class="main">${btn}</button></div>`;
  $('m').style.display='flex';
  decorate();
  $('no').onclick=close;
- $('yes').onclick=()=>{const v={};fields.forEach(f=>v[f[0]]=$('f_'+f[0]).value);const e=ok(v);if(e){$('err').textContent=e;return}save();close();render()};
+ $('yes').onclick=()=>{const v={};fields.forEach(f=>v[f[0]]=$('f_'+f[0]).value);const e=ok(v);if(e){$('err').textContent=e;return}if(title!=='Подключить синхронизацию')save();close();render()};
 }
 const close=()=>$('m').style.display='none';
 const targets=skip=>[['free','Свободные'],...S.c.filter(c=>!locked(c)).map(c=>[c.id,c.e+' '+c.n])].filter(x=>x[0]!==skip);
 const need=(a,from)=>a<=0?'Введите сумму больше нуля':from&&a>bal(from)?'Не хватает: доступно '+fmt(bal(from)):'';
 
 const act={
- theme(){const d=S.t?S.t==='dark':matchMedia('(prefers-color-scheme:dark)').matches;S.t=d?'light':'dark';save();render()},
+ theme(){const d=S.t?S.t==='dark':matchMedia('(prefers-color-scheme:dark)').matches;S.t=d?'light':'dark';write();render()},
  income(){form('Пополнить',[['a','Сумма, €'],['note','Комментарий']],v=>{const a=cents(v.a);if(need(a))return need(a);op('in','free',a,v.note)},'Пополнить')},
  buy(id){buyForm(id)},
  fill(id){form('Пополнить: '+name(id),[['from','Откуда','free',[...targets(id),['in','Новые деньги']]],['a','Сумма, €']],v=>{const a=cents(v.a),e=need(a,v.from==='in'?'':v.from);if(e)return e;op(v.from,id,a)},'Пополнить')},
@@ -151,13 +185,16 @@ const act={
  home(){cfg=false;M=null;render()},
  cfg(){cfg=true;render()},
  labels(){form('Названия полей',[['la','Поле суммы',S.la||'Сумма, €'],['ln','Поле описания (для всех категорий)',S.ln||'Что купили'],...S.c.filter(c=>!locked(c)).map(c=>['l_'+c.id,'Своё для «'+esc(c.n)+'» (пусто: как для всех)',c.ln||''])],v=>{S.la=v.la.trim();S.ln=v.ln.trim();S.c.forEach(c=>{if('l_'+c.id in v)c.ln=v['l_'+c.id].trim()})})},
- enter(){const p=$('lp').value;if(p==='СТЕРЕТЬ'){S=fresh();canSave=true;try{localStorage.removeItem(BG)}catch(e){}save();authed=true;render()}else if(hash(p)===S.ah){authed=true;render()}else say('Неверный пароль')},
+ enter(){const p=$('lp').value;if(p==='СТЕРЕТЬ'){setCfg(null);S=fresh();canSave=true;try{localStorage.removeItem(BG)}catch(e){}save();authed=true;render()}else if(hash(p)===S.ah){authed=true;render()}else say('Неверный пароль')},
  setpw(){form('Пароль на вход',[['pw','Новый пароль (чтобы убрать пароль, оставьте оба поля пустыми)'],['pw2','Повторите пароль']],v=>{if(v.pw!==v.pw2)return 'Пароли не совпадают';if(v.pw==='СТЕРЕТЬ')return 'Это слово занято, придумайте другое';S.ah=v.pw?hash(v.pw):'';if(!v.pw&&!S.c.some(c=>c.h))S.fp='';authed=true})},
  async finger(){if(S.fp){S.fp='';save();render();return}if(!S.ah&&!S.c.some(c=>c.h))return say('Сначала задайте пароль: он понадобится, если отпечаток не сработает.');picking=true;try{const c=await navigator.credentials.create({publicKey:{challenge:rnd(),rp:{name:'Кубышка'},user:{id:rnd(),name:'kubyshka',displayName:'Кубышка'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'}}});S.fp=b64(c.rawId);save();render()}catch(e){say('Отпечаток здесь недоступен. Попробуйте в приложении, установленном на телефон.')}picking=false},
  sh(id){sh[id]=!sh[id];render()},
  async fpc(id){picking=true;try{await ask();open[id]=true;render()}catch(e){toast('Не получилось, откройте по паролю')}picking=false},
  ed(i){const o=S.o[+i];form('Изменить запись',[['a','Сумма, €',(o.a/100).toFixed(2)],['note','Комментарий',o.note]],v=>{const a=cents(v.a);if(a<=0)return need(a);o.a=a;o.note=v.note})},
  stash(){const l=S.c.filter(c=>c.s);if(!l.length)return toast('Сначала создайте заначку');form('Положить в заначку',[['to','Куда',l[0].id,l.map(c=>[c.id,(c.h?'🔒 ':c.e+' ')+c.n])],['from','Откуда','free',[['free','Свободные'],['in','Новые деньги']]],['a','Сумма, €']],v=>{const a=cents(v.a),e=need(a,v.from==='in'?'':v.from);if(e)return e;op(v.from,v.to,a)},'Положить')},
+ now(){sync()},
+ off(){setCfg(null);status='';render()},
+ connect(){form('Подключить синхронизацию',[['pwt','Ключ доступа GitHub (только gist)'],['pw','Пароль шифрования (на всех устройствах одинаковый, от 8 знаков)']],v=>{if(!v.pwt.trim())return 'Вставьте ключ доступа';if(v.pw.length<8)return 'Пароль короче 8 знаков';setCfg({t:v.pwt.trim(),p:v.pw});setTimeout(()=>{render();sync()})},'Подключить')},
  async touch(){picking=true;try{await ask();authed=true;render()}catch(e){say('Не получилось, войдите по паролю.')}picking=false},
  nobg(){try{localStorage.removeItem(BG)}catch(e){}render()},
  year(d){Y+=+d;render()},
@@ -191,8 +228,9 @@ addEventListener('touchstart',e=>{const t=e.touches[0];tx=/INPUT|TEXTAREA|SELECT
 addEventListener('touchend',e=>{const t=e.changedTouches[0];if(tx>30&&t.clientX-tx>90&&Math.abs(t.clientY-ty)<50){n?history.back():goBack()}},{passive:true});
 $('app').onchange=e=>{if(e.target.id==='file'&&e.target.files[0])setBg(e.target.files[0])};
 $('app').addEventListener('click',e=>{if(e.target.id==='file')picking=true});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){picking=false;return}if(!picking){open={};authed=false;close();render()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){picking=false;sync();return}if(!picking){open={};authed=false;close();render()}});
 render();
+sync();
 </script>
 <script>if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();</script>
 </body>
