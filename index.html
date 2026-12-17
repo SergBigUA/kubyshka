@@ -56,7 +56,8 @@ const KEY='kubyshka1',$=id=>document.getElementById(id),COL=['#f0527f','#ff9f1c'
 const fresh=()=>({c:[['🛒','Продукты'],['🏠','Жильё'],['🚗','Транспорт'],['🎉','Развлечения'],['🐷','Заначка',1],['🌴','Отпуск',1]].map((x,i)=>({id:'c'+i,e:x[0],n:x[1],s:!!x[2],g:x[2]?100000:0,h:'',u:[['Еда','Напитки','Бытовая химия'],['Аренда','Коммуналка','Интернет'],['Топливо','Билеты','Ремонт'],['Кафе','Кино','Хобби'],[],[]][i]})),o:[],p:0,t:''});
 let S=fresh(),canSave=true,open={},M=null,Y=new Date().getFullYear();
 const MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
-let authed=false,cfg=false,picking=false,showC=false,showH=false;
+const ask=()=>navigator.credentials.get({publicKey:{challenge:rnd(),allowCredentials:[{type:'public-key',id:unb(S.fp)}],userVerification:'required'}});
+let sh={},n=0,authed=false,cfg=false,picking=false,showC=false,showH=false;
 const BG='kubyshka_bg',b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),unb=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),rnd=()=>crypto.getRandomValues(new Uint8Array(32));
 const getBg=()=>{try{return localStorage.getItem(BG)||''}catch(e){return ''}};
 const say=t=>{const m=$('msg');if(m)m.textContent=t};
@@ -75,29 +76,32 @@ const op=(f,to,a,note)=>S.o.push({f,to,a,note:note||'',d:inM(Date.now())?Date.no
 const name=id=>id==='free'?'Свободные':id==='in'?'Доход':id==='out'?'Списание':cat(id)?cat(id).e+' '+cat(id).n:'Удалённая';
 const logo='<svg width="56" height="56" viewBox="0 0 64 64" aria-label="Кубышка"><circle cx="32" cy="8" r="7" fill="#ffc933"/><rect x="17" y="12" width="30" height="8" rx="4" fill="#17b890"/><path d="M20 20h24c10 6 15 14 15 23 0 12-10 18-27 18S5 55 5 43c0-9 5-17 15-23z" fill="#c2257a"/><circle cx="23" cy="39" r="3.5" fill="#fff"/><circle cx="41" cy="39" r="3.5" fill="#fff"/><path d="M23 47q9 9 18 0" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>';
 
+const histRow=x=>`<div class="line" style="margin-bottom:8px"><span>${esc(name(x.o.f))} → ${esc(name(x.o.to))}<br><small>${new Date(x.o.d).toLocaleDateString('ru-RU')} ${esc([x.o.s,x.o.note].filter(Boolean).join(', '))}</small></span><span><b>${fmt(x.o.a)}</b> <button data-a="del" data-id="${x.i}" aria-label="Отменить">✕</button></span></div>`;
+const stashLog=id=>S.o.map((o,i)=>({o,i})).filter(x=>(x.o.f===id||x.o.to===id)&&x.o.d<end()&&!locked(cat(x.o.f))&&!locked(cat(x.o.to))).sort((a,b)=>b.o.d-a.o.d).slice(0,20).map(histRow).join('')||'<small>Пока пусто.</small>';
 function render(){
  if(S.t)document.documentElement.dataset.theme=S.t;
  applyBg();
  if(S.ah&&!authed){lockScreen();return}
  if(cfg){settings();return}
  if(!M){$('app').innerHTML=`<header>${logo}<h1>Кубышка<small>всё по полочкам</small></h1><button data-a="cfg" aria-label="Настройки">⚙️</button><button data-a="theme" aria-label="Сменить тему">🌓</button></header><div class="row"><button data-a="year" data-id="-1">◀</button><button class="main">${Y}</button><button data-a="year" data-id="1">▶</button></div><div class="months">${MN.map((n,i)=>`<button style="--c:${COL[i%6]}" data-a="pick" data-id="${i}">${n}</button>`).join('')}</div>`;return}
- const total=S.o.reduce((s,o)=>s+(o.d<end()?(o.f==='in'?o.a:0)-(o.to==='out'?o.a:0):0),0)-S.c.filter(locked).reduce((s,c)=>s+bal(c.id),0);
+ const total=S.c.filter(c=>!c.s&&!locked(c)).reduce((s,c)=>s+bal(c.id),bal('free'));
+ const saved=S.c.filter(c=>c.s&&!locked(c)).reduce((s,c)=>s+bal(c.id),0);
  const period=M.y+' — '+MN[M.m];
  const shelf=(c,i)=>{const col=COL[i%6],b=bal(c.id);
-  if(locked(c))return `<div class="shelf" style="--c:${col}"><div class="line"><b>🔒 ${esc(c.n)}</b><b>•••• €</b><button data-a="unlock" data-id="${esc(c.id)}">Открыть</button></div></div>`;
+  if(locked(c))return `<div class="shelf" style="--c:${col}"><div class="line"><b>🔒 ${esc(c.n)}</b><b>•••• €</b>${S.fp?`<button data-a="fpc" data-id="${esc(c.id)}" aria-label="Открыть отпечатком">👆</button>`:''}<button data-a="unlock" data-id="${esc(c.id)}">Открыть</button></div></div>`;
   const spent=S.o.reduce((s,o)=>s+(o.f===c.id&&o.to==='out'&&inM(o.d)?o.a:0),0);
   const pct=Math.max(0,Math.min(100,100*b/(c.s&&c.g?c.g:b+spent||1)));
-  return `<div class="shelf" style="--c:${col}"><div class="line"><b>${esc(c.e)} ${esc(c.n)}</b><b class="${b<0?'neg':''}">${fmt(b)}</b></div><div class="bar"><i style="width:${pct}%"></i></div><div class="line"><small>${c.s&&c.g?'цель '+fmt(c.g)+', '+Math.round(pct)+'%':'потрачено '+fmt(spent)}</small><span><button data-a="buy" data-id="${esc(c.id)}">Списание</button> <button data-a="fill" data-id="${esc(c.id)}">Пополнить</button> ${c.h?`<button data-a="lock" data-id="${esc(c.id)}" aria-label="Закрыть паролем">🔒</button>`:''} <button data-a="edit" data-id="${esc(c.id)}" aria-label="Настроить">⚙️</button></span></div></div>`};
+  return `<div class="shelf" style="--c:${col}"><div class="line"><b>${esc(c.e)} ${esc(c.n)}</b><b class="${b<0?'neg':''}">${fmt(b)}</b></div><div class="bar"><i style="width:${pct}%"></i></div><div class="line"><small>${c.s&&c.g?'цель '+fmt(c.g)+', '+Math.round(pct)+'%':'потрачено '+fmt(spent)}</small><span><button data-a="buy" data-id="${esc(c.id)}">Списание</button> <button data-a="fill" data-id="${esc(c.id)}">Пополнить</button> ${c.h?`<button data-a="lock" data-id="${esc(c.id)}" aria-label="Закрыть паролем">🔒</button>`:''} <button data-a="edit" data-id="${esc(c.id)}" aria-label="Настроить">⚙️</button></span></div>${c.s?`<div class="row"><button data-a="sh" data-id="${esc(c.id)}">История заначки ${sh[c.id]?'▲':'▼'}</button></div>${sh[c.id]?stashLog(c.id):''}`:''}</div>`};
  const list=s=>S.c.map((c,i)=>c.s===s?shelf(c,i):'').join('');
- const spentBy=S.c.map((c,i)=>({c,i,v:locked(c)?0:S.o.reduce((s,o)=>s+(o.f===c.id&&o.to==='out'&&inM(o.d)?o.a:0),0)})).filter(x=>x.v).sort((a,b)=>b.v-a.v);
- const hist=S.o.map((o,i)=>({o,i})).filter(x=>inM(x.o.d)&&!locked(cat(x.o.f))&&!locked(cat(x.o.to))).sort((a,b)=>b.o.d-a.o.d);
+ const spentBy=S.c.map((c,i)=>({c,i,v:c.s||locked(c)?0:S.o.reduce((s,o)=>s+(o.f===c.id&&o.to==='out'&&inM(o.d)?o.a:0),0)})).filter(x=>x.v).sort((a,b)=>b.v-a.v);
+ const hist=S.o.map((o,i)=>({o,i})).filter(x=>inM(x.o.d)&&!cat(x.o.f)?.s&&!cat(x.o.to)?.s&&!locked(cat(x.o.f))&&!locked(cat(x.o.to))).sort((a,b)=>b.o.d-a.o.d);
  $('app').innerHTML=`<header>${logo}<h1>Кубышка<small>всё по полочкам</small></h1><button data-a="theme" aria-label="Сменить тему">🌓</button></header>
  ${canSave?'':'<p class="neg">Не удалось прочитать сохранённые данные, изменения не записываются.</p>'}
- <div class="hero"><div class="row" style="margin:0 0 10px"><button data-a="home">📅 ${period}</button></div><small>Всего денег (без закрытых паролем)</small><div class="big">${fmt(total)}</div><small>Свободно, не разложено: ${fmt(bal('free'))}</small><div class="row"><button data-a="income">Пополнить</button><button data-a="move" data-id="free">Разложить</button></div></div>
- <h2>Полочки</h2>${list(false)}<h2>Заначки</h2>${list(true)}
+ <div class="hero"><div class="row" style="margin:0 0 10px"><button data-a="home">📅 ${period}</button></div><small>Деньги на месяц (без заначек)</small><div class="big">${fmt(total)}</div><small>Свободно, не разложено: ${fmt(bal('free'))}</small><div class="row"><button data-a="income">Пополнить</button><button data-a="move" data-id="free">Разложить</button></div></div>
+ <h2>Полочки</h2>${list(false)}<h2>Заначки</h2><p><b>Накоплено: ${fmt(saved)}</b></p>${list(true)}
  <div class="row"><button data-a="add">Новая категория</button><button data-a="month">Перенести остатки</button></div>
  <div class="row"><button data-a="tgc" aria-expanded="${showC}">📊 Расходы за месяц ${showC?'▲':'▼'}</button></div>${showC?spentBy.map(x=>`<div style="--c:${COL[x.i%6]}"><div class="line"><span>${esc(x.c.e)} ${esc(x.c.n)}</span><b>${fmt(x.v)}</b></div><div class="bar"><i style="width:${100*x.v/spentBy[0].v}%"></i></div></div>`).join('')||'<small>Запишите первое списание, и здесь появится график.</small>':''}
- <div class="row"><button data-a="tgh" aria-expanded="${showH}">🧾 История ${showH?'▲':'▼'}</button></div>${showH?hist.map(x=>`<div class="line" style="margin-bottom:8px"><span>${esc(name(x.o.f))} → ${esc(name(x.o.to))}<br><small>${new Date(x.o.d).toLocaleDateString('ru-RU')} ${esc([x.o.s,x.o.note].filter(Boolean).join(', '))}</small></span><span><b>${fmt(x.o.a)}</b> <button data-a="del" data-id="${x.i}" aria-label="Отменить">✕</button></span></div>`).join('')||'<small>Пока пусто. Начните с кнопки «Пополнить».</small>':''}
+ <div class="row"><button data-a="tgh" aria-expanded="${showH}">🧾 История ${showH?'▲':'▼'}</button></div>${showH?hist.map(histRow).join('')||'<small>Пока пусто. Начните с кнопки «Пополнить».</small>':''}
  <div class="row"><button data-a="backup">Резервная копия</button></div>`;
 }
 
@@ -148,9 +152,11 @@ const act={
  cfg(){cfg=true;render()},
  labels(){form('Названия полей',[['la','Поле суммы',S.la||'Сумма, €'],['ln','Поле описания (для всех категорий)',S.ln||'Что купили'],...S.c.filter(c=>!locked(c)).map(c=>['l_'+c.id,'Своё для «'+esc(c.n)+'» (пусто: как для всех)',c.ln||''])],v=>{S.la=v.la.trim();S.ln=v.ln.trim();S.c.forEach(c=>{if('l_'+c.id in v)c.ln=v['l_'+c.id].trim()})})},
  enter(){const p=$('lp').value;if(p==='СТЕРЕТЬ'){S=fresh();canSave=true;try{localStorage.removeItem(BG)}catch(e){}save();authed=true;render()}else if(hash(p)===S.ah){authed=true;render()}else say('Неверный пароль')},
- setpw(){form('Пароль на вход',[['pw','Новый пароль (чтобы убрать пароль, оставьте оба поля пустыми)'],['pw2','Повторите пароль']],v=>{if(v.pw!==v.pw2)return 'Пароли не совпадают';if(v.pw==='СТЕРЕТЬ')return 'Это слово занято, придумайте другое';S.ah=v.pw?hash(v.pw):'';if(!v.pw)S.fp='';authed=true})},
- async finger(){if(S.fp){S.fp='';save();render();return}if(!S.ah)return say('Сначала задайте пароль: он понадобится, если отпечаток не сработает.');picking=true;try{const c=await navigator.credentials.create({publicKey:{challenge:rnd(),rp:{name:'Кубышка'},user:{id:rnd(),name:'kubyshka',displayName:'Кубышка'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'}}});S.fp=b64(c.rawId);save();render()}catch(e){say('Отпечаток здесь недоступен. Попробуйте в приложении, установленном на телефон.')}picking=false},
- async touch(){picking=true;try{await navigator.credentials.get({publicKey:{challenge:rnd(),allowCredentials:[{type:'public-key',id:unb(S.fp)}],userVerification:'required'}});authed=true;render()}catch(e){say('Не получилось, войдите по паролю.')}picking=false},
+ setpw(){form('Пароль на вход',[['pw','Новый пароль (чтобы убрать пароль, оставьте оба поля пустыми)'],['pw2','Повторите пароль']],v=>{if(v.pw!==v.pw2)return 'Пароли не совпадают';if(v.pw==='СТЕРЕТЬ')return 'Это слово занято, придумайте другое';S.ah=v.pw?hash(v.pw):'';if(!v.pw&&!S.c.some(c=>c.h))S.fp='';authed=true})},
+ async finger(){if(S.fp){S.fp='';save();render();return}if(!S.ah&&!S.c.some(c=>c.h))return say('Сначала задайте пароль: он понадобится, если отпечаток не сработает.');picking=true;try{const c=await navigator.credentials.create({publicKey:{challenge:rnd(),rp:{name:'Кубышка'},user:{id:rnd(),name:'kubyshka',displayName:'Кубышка'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'}}});S.fp=b64(c.rawId);save();render()}catch(e){say('Отпечаток здесь недоступен. Попробуйте в приложении, установленном на телефон.')}picking=false},
+ sh(id){sh[id]=!sh[id];render()},
+ async fpc(id){picking=true;try{await ask();open[id]=true;render()}catch(e){toast('Не получилось, откройте по паролю')}picking=false},
+ async touch(){picking=true;try{await ask();authed=true;render()}catch(e){say('Не получилось, войдите по паролю.')}picking=false},
  nobg(){try{localStorage.removeItem(BG)}catch(e){}render()},
  year(d){Y+=+d;render()},
  pick(m){M={y:Y,m:+m};render()},
@@ -174,6 +180,13 @@ const act={
  backup(){form('Резервная копия',[['data','Скопируйте этот текст и сохраните. Для восстановления вставьте копию сюда.',JSON.stringify(S)]],v=>{try{const d=JSON.parse(v.data);if(!Array.isArray(d.c)||!Array.isArray(d.o))throw 0;S=d;open={};canSave=true}catch(e){return 'Это не похоже на копию Кубышки'}},'Восстановить')}
 };
 $('app').onclick=e=>{const b=e.target.closest('[data-a]');if(b)act[b.dataset.a](b.dataset.id)};
+const modal=()=>$('m').style.display==='flex';
+function goBack(){if(modal())close();else if(cfg){cfg=false;M=null;render()}else if(M){M=null;render()}}
+document.addEventListener('click',()=>{const l=(M||cfg?1:0)+(modal()?1:0);while(n<l){history.pushState(1,'');n++}});
+addEventListener('popstate',()=>{n=Math.max(0,n-1);goBack()});
+let tx=0,ty=0;
+addEventListener('touchstart',e=>{const t=e.touches[0];tx=/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)?1e9:t.clientX;ty=t.clientY},{passive:true});
+addEventListener('touchend',e=>{const t=e.changedTouches[0];if(tx>30&&t.clientX-tx>90&&Math.abs(t.clientY-ty)<50){n?history.back():goBack()}},{passive:true});
 $('app').onchange=e=>{if(e.target.id==='file'&&e.target.files[0])setBg(e.target.files[0])};
 $('app').addEventListener('click',e=>{if(e.target.id==='file')picking=true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){picking=false;return}if(!picking){open={};authed=false;close();render()}});
