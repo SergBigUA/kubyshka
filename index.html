@@ -76,7 +76,7 @@ const op=(f,to,a,note)=>S.o.push({f,to,a,note:note||'',d:inM(Date.now())?Date.no
 const name=id=>id==='free'?'Свободные':id==='in'?'Доход':id==='out'?'Списание':cat(id)?cat(id).e+' '+cat(id).n:'Удалённая';
 const logo='<svg width="56" height="56" viewBox="0 0 64 64" aria-label="Кубышка"><circle cx="32" cy="8" r="7" fill="#ffc933"/><rect x="17" y="12" width="30" height="8" rx="4" fill="#17b890"/><path d="M20 20h24c10 6 15 14 15 23 0 12-10 18-27 18S5 55 5 43c0-9 5-17 15-23z" fill="#c2257a"/><circle cx="23" cy="39" r="3.5" fill="#fff"/><circle cx="41" cy="39" r="3.5" fill="#fff"/><path d="M23 47q9 9 18 0" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>';
 
-const histRow=x=>`<div class="line" style="margin-bottom:8px"><span>${esc(name(x.o.f))} → ${esc(name(x.o.to))}<br><small>${new Date(x.o.d).toLocaleDateString('ru-RU')} ${esc([x.o.s,x.o.note].filter(Boolean).join(', '))}</small></span><span><b>${fmt(x.o.a)}</b> <button data-a="del" data-id="${x.i}" aria-label="Отменить">✕</button></span></div>`;
+const histRow=x=>`<div class="line" style="margin-bottom:8px"><span>${esc(name(x.o.f))} → ${esc(name(x.o.to))}<br><small>${new Date(x.o.d).toLocaleDateString('ru-RU')} ${esc([x.o.s,x.o.note].filter(Boolean).join(', '))}</small></span><span><b>${fmt(x.o.a)}</b> <button data-a="ed" data-id="${x.i}" aria-label="Изменить">✏️</button> <button data-a="del" data-id="${x.i}" aria-label="Отменить">✕</button></span></div>`;
 const stashLog=id=>S.o.map((o,i)=>({o,i})).filter(x=>(x.o.f===id||x.o.to===id)&&x.o.d<end()&&!locked(cat(x.o.f))&&!locked(cat(x.o.to))).sort((a,b)=>b.o.d-a.o.d).slice(0,20).map(histRow).join('')||'<small>Пока пусто.</small>';
 function render(){
  if(S.t)document.documentElement.dataset.theme=S.t;
@@ -97,7 +97,7 @@ function render(){
  const hist=S.o.map((o,i)=>({o,i})).filter(x=>inM(x.o.d)&&!cat(x.o.f)?.s&&!cat(x.o.to)?.s&&!locked(cat(x.o.f))&&!locked(cat(x.o.to))).sort((a,b)=>b.o.d-a.o.d);
  $('app').innerHTML=`<header>${logo}<h1>Кубышка<small>всё по полочкам</small></h1><button data-a="theme" aria-label="Сменить тему">🌓</button></header>
  ${canSave?'':'<p class="neg">Не удалось прочитать сохранённые данные, изменения не записываются.</p>'}
- <div class="hero"><div class="row" style="margin:0 0 10px"><button data-a="home">📅 ${period}</button></div><small>Деньги на месяц (без заначек)</small><div class="big">${fmt(total)}</div><small>Свободно, не разложено: ${fmt(bal('free'))}</small><div class="row"><button data-a="income">Пополнить</button><button data-a="move" data-id="free">Разложить</button></div></div>
+ <div class="hero"><div class="row" style="margin:0 0 10px"><button data-a="home">📅 ${period}</button></div><small>Деньги на месяц (без заначек)</small><div class="big">${fmt(total)}</div><small>Свободно, не разложено: ${fmt(bal('free'))}</small><div class="row"><button data-a="income">Пополнить</button><button data-a="move" data-id="free">Разложить</button><button data-a="stash">🐷 В заначку</button></div></div>
  <h2>Полочки</h2>${list(false)}<h2>Заначки</h2><p><b>Накоплено: ${fmt(saved)}</b></p>${list(true)}
  <div class="row"><button data-a="add">Новая категория</button><button data-a="month">Перенести остатки</button></div>
  <div class="row"><button data-a="tgc" aria-expanded="${showC}">📊 Расходы за месяц ${showC?'▲':'▼'}</button></div>${showC?spentBy.map(x=>`<div style="--c:${COL[x.i%6]}"><div class="line"><span>${esc(x.c.e)} ${esc(x.c.n)}</span><b>${fmt(x.v)}</b></div><div class="bar"><i style="width:${100*x.v/spentBy[0].v}%"></i></div></div>`).join('')||'<small>Запишите первое списание, и здесь появится график.</small>':''}
@@ -156,6 +156,8 @@ const act={
  async finger(){if(S.fp){S.fp='';save();render();return}if(!S.ah&&!S.c.some(c=>c.h))return say('Сначала задайте пароль: он понадобится, если отпечаток не сработает.');picking=true;try{const c=await navigator.credentials.create({publicKey:{challenge:rnd(),rp:{name:'Кубышка'},user:{id:rnd(),name:'kubyshka',displayName:'Кубышка'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'}}});S.fp=b64(c.rawId);save();render()}catch(e){say('Отпечаток здесь недоступен. Попробуйте в приложении, установленном на телефон.')}picking=false},
  sh(id){sh[id]=!sh[id];render()},
  async fpc(id){picking=true;try{await ask();open[id]=true;render()}catch(e){toast('Не получилось, откройте по паролю')}picking=false},
+ ed(i){const o=S.o[+i];form('Изменить запись',[['a','Сумма, €',(o.a/100).toFixed(2)],['note','Комментарий',o.note]],v=>{const a=cents(v.a);if(a<=0)return need(a);o.a=a;o.note=v.note})},
+ stash(){const l=S.c.filter(c=>c.s);if(!l.length)return toast('Сначала создайте заначку');form('Положить в заначку',[['to','Куда',l[0].id,l.map(c=>[c.id,(c.h?'🔒 ':c.e+' ')+c.n])],['from','Откуда','free',[['free','Свободные'],['in','Новые деньги']]],['a','Сумма, €']],v=>{const a=cents(v.a),e=need(a,v.from==='in'?'':v.from);if(e)return e;op(v.from,v.to,a)},'Положить')},
  async touch(){picking=true;try{await ask();authed=true;render()}catch(e){say('Не получилось, войдите по паролю.')}picking=false},
  nobg(){try{localStorage.removeItem(BG)}catch(e){}render()},
  year(d){Y+=+d;render()},
