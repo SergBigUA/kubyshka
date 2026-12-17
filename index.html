@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#5b2be0">
+<title>Кубышка: всё по полочкам</title>
+<meta name="claude:search" content="Кубышка — учёт денег по категориям на телефоне. Можно раскладывать доход по полочкам, записывать покупки, копить заначки с целями и смотреть графики расходов.">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&family=Nunito:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#ffe3f1;--bg2:#fff3c4;--bg3:#c9f7ec;--card:#fff;--ink:#2a1650;--mute:#6d5c8f;--a:#c2257a;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg2:#3d0f4f;--bg3:#06384a;--bg:#1b1036;--card:#2c1c52;--ink:#f6f0ff;--mute:#b9a8dc;--a:#ff6fb5;color-scheme:dark}}
+:root[data-theme="dark"]{--bg2:#3d0f4f;--bg3:#06384a;--bg:#1b1036;--card:#2c1c52;--ink:#f6f0ff;--mute:#b9a8dc;--a:#ff6fb5;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(160deg,var(--bg),var(--bg2),var(--bg3)) fixed var(--bg);color:var(--ink);font:500 16px Nunito,system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:16px}
+h1,h2,.big{font-family:Unbounded,system-ui,sans-serif}
+header{display:flex;gap:10px;align-items:center}
+h1{font-size:20px;margin:0;flex:1}
+h1 small{display:block;font:500 13px Nunito,sans-serif;color:var(--mute)}
+h2{font-size:15px;margin:22px 0 8px}
+button,input,select,textarea{font:800 15px Nunito,system-ui,sans-serif;border-radius:12px;border:2px solid transparent;padding:10px 12px;background:var(--card);color:var(--ink)}
+button{cursor:pointer}
+.main{background:var(--a);color:var(--bg)}
+.hero{background:linear-gradient(135deg,#5b2be0,#d6247f 60%,#e8651a);color:#fff;border-radius:24px;padding:18px;margin-top:14px}
+.big{font-size:32px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.row>*{flex:1}
+.shelf{background:color-mix(in srgb,var(--c) 28%,var(--card));border-radius:16px;padding:12px;margin-bottom:10px;border-bottom:6px solid var(--c)}
+.line{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.bar{height:10px;border-radius:9px;background:var(--bg);overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--c)}
+.shelf button{background:var(--c);color:#1d0f38;padding:7px 9px}
+.row button:not(.main){background:linear-gradient(135deg,#ffc933,#ff8fab);color:#1d0f38}
+h2{color:var(--a)}
+small{color:var(--mute)}
+.hero small{color:#fff}
+.neg{color:var(--a)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{padding:8px 10px}
+.months{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.months button{background:var(--c);color:#1d0f38;padding:22px 4px}
+#m{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;justify-content:center;z-index:5}
+#box{background:var(--bg);width:100%;max-width:480px;max-height:90%;overflow:auto;border-radius:22px 22px 0 0;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+label{display:block;margin-top:10px;font-weight:800}
+#box input,#box select,#box textarea{width:100%;margin-top:4px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="m"><div id="box"></div></div>
+<script>
+const KEY='kubyshka1',$=id=>document.getElementById(id),COL=['#f0527f','#ff9f1c','#17b890','#2d9cdb','#a87bff','#e0b000'];
+const fresh=()=>({c:[['🛒','Продукты'],['🏠','Жильё'],['🚗','Транспорт'],['🎉','Развлечения'],['🐷','Заначка',1],['🌴','Отпуск',1]].map((x,i)=>({id:'c'+i,e:x[0],n:x[1],s:!!x[2],g:x[2]?100000:0,h:'',u:[['Еда','Напитки','Бытовая химия'],['Аренда','Коммуналка','Интернет'],['Топливо','Билеты','Ремонт'],['Кафе','Кино','Хобби'],[],[]][i]})),o:[],p:0,t:''});
+let S=fresh(),canSave=true,open={},M=null,Y=new Date().getFullYear();
+const MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+let authed=false,cfg=false,picking=false,showC=false,showH=false;
+const BG='kubyshka_bg',b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),unb=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),rnd=()=>crypto.getRandomValues(new Uint8Array(32));
+const getBg=()=>{try{return localStorage.getItem(BG)||''}catch(e){return ''}};
+const say=t=>{const m=$('msg');if(m)m.textContent=t};
+const end=()=>new Date(M.y,M.m+1,1).getTime(),inM=d=>d>=new Date(M.y,M.m,1).getTime()&&d<end();
+try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){canSave=false}
+S.c.forEach(c=>{if(!c.u)c.u=(fresh().c.find(x=>x.id===c.id)||{}).u||[]});
+const save=()=>{if(canSave)try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';');
+const fmt=v=>(v/100).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const cents=v=>Math.round(parseFloat(String(v).replace(/\s/g,'').replace(',','.'))*100)||0;
+const hash=s=>{let h=5381;for(const ch of 'kb'+s)h=(h*33^ch.codePointAt(0))>>>0;return String(h)};
+const cat=id=>S.c.find(c=>c.id===id);
+const locked=c=>c&&c.h&&!open[c.id];
+const bal=id=>S.o.reduce((s,o)=>s+(o.d<end()?(o.to===id?o.a:0)-(o.f===id?o.a:0):0),0);
+const op=(f,to,a,note)=>S.o.push({f,to,a,note:note||'',d:inM(Date.now())?Date.now():end()-1});
+const name=id=>id==='free'?'Свободные':id==='in'?'Доход':id==='out'?'Списание':cat(id)?cat(id).e+' '+cat(id).n:'Удалённая';
+const logo='<svg width="56" height="56" viewBox="0 0 64 64" aria-label="Кубышка"><circle cx="32" cy="8" r="7" fill="#ffc933"/><rect x="17" y="12" width="30" height="8" rx="4" fill="#17b890"/><path d="M20 20h24c10 6 15 14 15 23 0 12-10 18-27 18S5 55 5 43c0-9 5-17 15-23z" fill="#c2257a"/><circle cx="23" cy="39" r="3.5" fill="#fff"/><circle cx="41" cy="39" r="3.5" fill="#fff"/><path d="M23 47q9 9 18 0" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>';
+
+function render(){
+ if(S.t)document.documentElement.dataset.theme=S.t;
+ applyBg();
+ if(S.ah&&!authed){lockScreen();return}
+ if(cfg){settings();return}
+ if(!M){$('app').innerHTML=`<header>${logo}<h1>Кубышка<small>всё по полочкам</small></h1><button data-a="cfg" aria-label="Настройки">⚙️</button><button data-a="theme" aria-label="Сменить тему">🌓</button></header><div class="row"><button data-a="year" data-id="-1">◀</button><button class="main">${Y}</button><button data-a="year" data-id="1">▶</button></div><div class="months">${MN.map((n,i)=>`<button style="--c:${COL[i%6]}" data-a="pick" data-id="${i}">${n}</button>`).join('')}</div>`;return}
+ const total=S.o.reduce((s,o)=>s+(o.d<end()?(o.f==='in'?o.a:0)-(o.to==='out'?o.a:0):0),0)-S.c.filter(locked).reduce((s,c)=>s+bal(c.id),0);
+ const period=M.y+' — '+MN[M.m];
+ const shelf=(c,i)=>{const col=COL[i%6],b=bal(c.id);
+  if(locked(c))return `<div class="shelf" style="--c:${col}"><div class="line"><b>🔒 ${esc(c.n)}</b><b>•••• €</b><button data-a="unlock" data-id="${esc(c.id)}">Открыть</button></div></div>`;
+  const spent=S.o.reduce((s,o)=>s+(o.f===c.id&&o.to==='out'&&inM(o.d)?o.a:0),0);
+  const pct=Math.max(0,Math.min(100,100*b/(c.s&&c.g?c.g:b+spent||1)));
+  return `<div class="shelf" style="--c:${col}"><div class="line"><b>${esc(c.e)} ${esc(c.n)}</b><b class="${b<0?'neg':''}">${fmt(b)}</b></div><div class="bar"><i style="width:${pct}%"></i></div><div class="line"><small>${c.s&&c.g?'цель '+fmt(c.g)+', '+Math.round(pct)+'%':'потрачено '+fmt(spent)}</small><span><button data-a="buy" data-id="${esc(c.id)}">Списание</button> <button data-a="fill" data-id="${esc(c.id)}">Пополнить</button> ${c.h?`<button data-a="lock" data-id="${esc(c.id)}" aria-label="Закрыть паролем">🔒</button>`:''} <button data-a="edit" data-id="${esc(c.id)}" aria-label="Настроить">⚙️</button></span></div></div>`};
+ const list=s=>S.c.map((c,i)=>c.s===s?shelf(c,i):'').join('');
+ const spentBy=S.c.map((c,i)=>({c,i,v:locked(c)?0:S.o.reduce((s,o)=>s+(o.f===c.id&&o.to==='out'&&inM(o.d)?o.a:0),0)})).filter(x=>x.v).sort((a,b)=>b.v-a.v);
+ const hist=S.o.map((o,i)=>({o,i})).filter(x=>inM(x.o.d)&&!locked(cat(x.o.f))&&!locked(cat(x.o.to))).sort((a,b)=>b.o.d-a.o.d);
+ $('app').innerHTML=`<header>${logo}<h1>Кубышка<small>всё по полочкам</small></h1><button data-a="theme" aria-label="Сменить тему">🌓</button></header>
+ ${canSave?'':'<p class="neg">Не удалось прочитать сохранённые данные, изменения не записываются.</p>'}
+ <div class="hero"><div class="row" style="margin:0 0 10px"><button data-a="home">📅 ${period}</button></div><small>Всего денег (без закрытых паролем)</small><div class="big">${fmt(total)}</div><small>Свободно, не разложено: ${fmt(bal('free'))}</small><div class="row"><button data-a="income">Пополнить</button><button data-a="move" data-id="free">Разложить</button></div></div>
+ <h2>Полочки</h2>${list(false)}<h2>Заначки</h2>${list(true)}
+ <div class="row"><button data-a="add">Новая категория</button><button data-a="month">Перенести остатки</button></div>
+ <div class="row"><button data-a="tgc" aria-expanded="${showC}">📊 Расходы за месяц ${showC?'▲':'▼'}</button></div>${showC?spentBy.map(x=>`<div style="--c:${COL[x.i%6]}"><div class="line"><span>${esc(x.c.e)} ${esc(x.c.n)}</span><b>${fmt(x.v)}</b></div><div class="bar"><i style="width:${100*x.v/spentBy[0].v}%"></i></div></div>`).join('')||'<small>Запишите первое списание, и здесь появится график.</small>':''}
+ <div class="row"><button data-a="tgh" aria-expanded="${showH}">🧾 История ${showH?'▲':'▼'}</button></div>${showH?hist.map(x=>`<div class="line" style="margin-bottom:8px"><span>${esc(name(x.o.f))} → ${esc(name(x.o.to))}<br><small>${new Date(x.o.d).toLocaleDateString('ru-RU')} ${esc([x.o.s,x.o.note].filter(Boolean).join(', '))}</small></span><span><b>${fmt(x.o.a)}</b> <button data-a="del" data-id="${x.i}" aria-label="Отменить">✕</button></span></div>`).join('')||'<small>Пока пусто. Начните с кнопки «Пополнить».</small>':''}
+ <div class="row"><button data-a="backup">Резервная копия</button></div>`;
+}
+
+function applyBg(){const i=getBg(),v='color-mix(in srgb,var(--bg) 55%,transparent)';document.body.style.background=i.startsWith('data:image/')?`linear-gradient(${v},${v}),url("${i}") center/cover fixed`:''}
+function lockScreen(){$('app').innerHTML=`<header>${logo}<h1>Кубышка<small>закрыта на замок</small></h1></header><div class="shelf" style="--c:#a87bff;margin-top:20px"><label>Пароль<input id="lp" type="password" style="width:100%"></label><p id="msg" class="neg"></p><div class="row"><button data-a="enter" class="main">Войти</button>${S.fp?'<button data-a="touch">👆 Отпечаток</button>':''}</div><p><small>Забыли пароль? Введите СТЕРЕТЬ: все данные приложения будут удалены.</small></p></div>`}
+function settings(){$('app').innerHTML=`<header>${logo}<h1>Настройки</h1></header><h2>Вход</h2><div class="row"><button data-a="setpw">${S.ah?'Изменить или убрать пароль':'Задать пароль'}</button><button data-a="finger">${S.fp?'Отключить отпечаток':'👆 Включить отпечаток'}</button></div><p id="msg" class="neg"></p><h2>Названия полей</h2><div class="row"><button data-a="labels">Изменить названия</button></div><h2>Фон</h2><label>Выбрать картинку или фото<input id="file" type="file" accept="image/*" style="width:100%"></label><div class="row"><button data-a="nobg">Убрать фон</button><button data-a="home" class="main">Готово</button></div>`}
+function setBg(file){const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,1200/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);try{localStorage.setItem(BG,c.toDataURL('image/jpeg',.7));render()}catch(e){say('Не получилось сохранить: мало места. Выберите картинку поменьше.')}};img.onerror=()=>say('Этот файл не открывается как картинка.');img.src=u}
+function buyForm(id){const c=cat(id),u=c.u||[];
+ const row=()=>`<div class="item shelf" style="--c:#a87bff;margin-top:10px">${u.length?`<label>Подкатегория<select class="s">${u.map(x=>`<option>${esc(x)}</option>`).join('')}<option value="">Без подкатегории</option></select></label>`:''}<label>${esc(S.la||'Сумма, €')}<input class="a" inputmode="decimal"></label><label>${esc(c.ln||S.ln||'Что купили')}<input class="n"></label></div>`;
+ $('box').innerHTML=`<h2>Списание: ${esc(c.n)}</h2><div id="rows">${row()}</div><div class="row"><button id="plus">＋ Ещё пункт</button></div><p><b id="sum"></b></p><p id="err" class="neg" role="alert"></p><div class="row"><button id="no">Закрыть</button><button id="yes" class="main">Списать</button></div>`;
+ $('m').style.display='flex';
+ const rows=()=>[...$('rows').children].map(r=>{const v=k=>{const x=r.querySelector('.'+k);return x?x.value.trim():''};return{s:v('s'),raw:v('a'),a:cents(v('a')),n:v('n')}});
+ $('rows').oninput=()=>{$('sum').textContent='Итого: '+fmt(rows().reduce((s,r)=>s+Math.max(0,r.a),0));$('err').textContent=''};
+ $('plus').onclick=()=>$('rows').insertAdjacentHTML('beforeend',row());
+ $('no').onclick=close;
+ $('yes').onclick=()=>{const l=rows().filter(r=>r.raw||r.n);
+  if(!l.length||l.some(r=>r.a<=0)){$('err').textContent='Введите сумму больше нуля в каждом заполненном пункте';return}
+  l.forEach(r=>{op(id,'out',r.a,r.n);S.o[S.o.length-1].s=r.s});save();close();render();toast('Списано '+fmt(l.reduce((s,r)=>s+r.a,0)))};
+}
+function toast(t){const e=document.createElement('div');e.textContent=t;e.setAttribute('role','status');e.style.cssText='position:fixed;left:16px;right:16px;top:calc(12px + env(safe-area-inset-top,0px));background:#17b890;color:#06251c;padding:14px;border-radius:14px;font-weight:800;text-align:center;z-index:9';document.body.appendChild(e);setTimeout(()=>e.remove(),2500)}
+const P=[['🛒','Продукты','Хлеб,Молочное,Мясо и рыба,Овощи и фрукты,Напитки'],['🏠','Жильё','Аренда,Коммуналка,Электричество,Интернет,Ремонт'],['🚗','Авто','Топливо,Страховка,Ремонт,Парковка,Мойка'],['🚌','Транспорт','Билеты,Проездной,Такси'],['💊','Здоровье','Аптека,Врач,Стоматолог'],['👕','Одежда','Одежда,Обувь,Аксессуары'],['🍽️','Кафе','Обед,Кофе,Доставка'],['🎉','Развлечения','Кино,Игры,Хобби,Подписки'],['📱','Связь','Мобильный,Интернет,Подписки'],['👶','Дети','Школа,Игрушки,Одежда,Кружки'],['🐾','Питомцы','Корм,Ветеринар,Игрушки'],['🎁','Подарки','Дни рождения,Праздники'],['🖨️','3D-печать','Пластик,Запчасти,Модели'],['🌴','Отпуск','',1],['🐷','Заначка','',1]].map(x=>[x[0],x[1],x[2]?x[2].split(','):[],x[3]]);
+const ICONS=[...P.map(x=>x[0]),'💰','⭐','📚','✈️','🏋️','💄','🔧','💻','🎣','🌱'];
+function decorate(){const e=$('f_e'),u=$('f_u');if(!e||!u)return;
+ const chips=(after,list,fn)=>{const d=document.createElement('div');d.className='chips';list.forEach(t=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>fn(t);d.appendChild(b)});after.after(d);return d};
+ let sd;const subsFor=()=>{if(sd)sd.remove();const p=P.find(x=>x[0]===e.value);sd=chips(u.parentNode,p?p[2].map(x=>'+ '+x):[],t=>{const l=u.value.split(',').map(x=>x.trim()).filter(Boolean),s=t.slice(2);if(!l.includes(s))l.push(s);u.value=l.join(', ')})};
+ chips(e.parentNode,ICONS,t=>{e.value=t;subsFor()});e.oninput=subsFor;subsFor()}
+function presets(){$('box').innerHTML=`<h2>Новая категория</h2><div class="months">${P.map((p,i)=>`<button style="--c:${COL[i%6]}" data-i="${i}">${p[0]}<br>${p[1]}</button>`).join('')}</div><div class="row"><button id="no">Закрыть</button><button id="own" class="main">Своя категория</button></div>`;
+ $('box').querySelectorAll('[data-i]').forEach(b=>{b.style.padding='12px 2px';b.style.fontSize='13px';b.onclick=()=>act.edit(undefined,P[b.dataset.i])});
+ $('m').style.display='flex';$('no').onclick=close;$('own').onclick=()=>act.edit()}
+function form(title,fields,ok,btn='Сохранить'){
+ $('box').innerHTML=`<h2>${esc(title)}</h2>`+fields.map(([k,l,v='',opts])=>`<label>${l}${opts?`<select id="f_${k}">${opts.map(o=>`<option value="${esc(o[0])}" ${o[0]===v?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`:k==='data'?`<textarea id="f_${k}" rows="6">${esc(v)}</textarea>`:`<input id="f_${k}" value="${esc(v)}" ${k.startsWith('pw')?'type="password"':''} ${k==='a'||k==='g'?'inputmode="decimal"':''}>`}</label>`).join('')+`<p id="err" class="neg"></p><div class="row"><button id="no">Закрыть</button><button id="yes" class="main">${btn}</button></div>`;
+ $('m').style.display='flex';
+ decorate();
+ $('no').onclick=close;
+ $('yes').onclick=()=>{const v={};fields.forEach(f=>v[f[0]]=$('f_'+f[0]).value);const e=ok(v);if(e){$('err').textContent=e;return}save();close();render()};
+}
+const close=()=>$('m').style.display='none';
+const targets=skip=>[['free','Свободные'],...S.c.filter(c=>!locked(c)).map(c=>[c.id,c.e+' '+c.n])].filter(x=>x[0]!==skip);
+const need=(a,from)=>a<=0?'Введите сумму больше нуля':from&&a>bal(from)?'Не хватает: доступно '+fmt(bal(from)):'';
+
+const act={
+ theme(){const d=S.t?S.t==='dark':matchMedia('(prefers-color-scheme:dark)').matches;S.t=d?'light':'dark';save();render()},
+ income(){form('Пополнить',[['a','Сумма, €'],['note','Комментарий']],v=>{const a=cents(v.a);if(need(a))return need(a);op('in','free',a,v.note)},'Пополнить')},
+ buy(id){buyForm(id)},
+ fill(id){form('Пополнить: '+name(id),[['from','Откуда','free',[...targets(id),['in','Новые деньги']]],['a','Сумма, €']],v=>{const a=cents(v.a),e=need(a,v.from==='in'?'':v.from);if(e)return e;op(v.from,id,a)},'Пополнить')},
+ lock(id){delete open[id];render()},
+ home(){cfg=false;M=null;render()},
+ cfg(){cfg=true;render()},
+ labels(){form('Названия полей',[['la','Поле суммы',S.la||'Сумма, €'],['ln','Поле описания (для всех категорий)',S.ln||'Что купили'],...S.c.filter(c=>!locked(c)).map(c=>['l_'+c.id,'Своё для «'+esc(c.n)+'» (пусто: как для всех)',c.ln||''])],v=>{S.la=v.la.trim();S.ln=v.ln.trim();S.c.forEach(c=>{if('l_'+c.id in v)c.ln=v['l_'+c.id].trim()})})},
+ enter(){const p=$('lp').value;if(p==='СТЕРЕТЬ'){S=fresh();canSave=true;try{localStorage.removeItem(BG)}catch(e){}save();authed=true;render()}else if(hash(p)===S.ah){authed=true;render()}else say('Неверный пароль')},
+ setpw(){form('Пароль на вход',[['pw','Новый пароль (чтобы убрать пароль, оставьте оба поля пустыми)'],['pw2','Повторите пароль']],v=>{if(v.pw!==v.pw2)return 'Пароли не совпадают';if(v.pw==='СТЕРЕТЬ')return 'Это слово занято, придумайте другое';S.ah=v.pw?hash(v.pw):'';if(!v.pw)S.fp='';authed=true})},
+ async finger(){if(S.fp){S.fp='';save();render();return}if(!S.ah)return say('Сначала задайте пароль: он понадобится, если отпечаток не сработает.');picking=true;try{const c=await navigator.credentials.create({publicKey:{challenge:rnd(),rp:{name:'Кубышка'},user:{id:rnd(),name:'kubyshka',displayName:'Кубышка'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'}}});S.fp=b64(c.rawId);save();render()}catch(e){say('Отпечаток здесь недоступен. Попробуйте в приложении, установленном на телефон.')}picking=false},
+ async touch(){picking=true;try{await navigator.credentials.get({publicKey:{challenge:rnd(),allowCredentials:[{type:'public-key',id:unb(S.fp)}],userVerification:'required'}});authed=true;render()}catch(e){say('Не получилось, войдите по паролю.')}picking=false},
+ nobg(){try{localStorage.removeItem(BG)}catch(e){}render()},
+ year(d){Y+=+d;render()},
+ pick(m){M={y:Y,m:+m};render()},
+ move(id){const t=targets(id);form('Разложить свободные деньги',[['to','Куда',t[0]&&t[0][0],t],['a','Сумма, €']],v=>{const a=cents(v.a),e=need(a,id);if(e)return e;if(!v.to)return 'Некуда переносить';op(id,v.to,a)},'Перенести')},
+ add(){presets()},
+ tgc(){showC=!showC;render()},
+ tgh(){showH=!showH;render()},
+ edit(id,p){const c=cat(id)||(p?{e:p[0],n:p[1],s:!!p[3],g:0,h:'',u:p[2]}:{e:'⭐',n:'',s:false,g:0,h:''});
+  form(id?'Настроить':'Новая категория',[['n','Название',c.n],['e','Значок',c.e],['s','Тип',c.s?'1':'0',[['0','Полочка для трат'],['1','Заначка']]],['u','Подкатегории (через запятую)',(c.u||[]).join(', ')],['g','Цель заначки, €',c.g?c.g/100:''],['pw',c.h?'Новый пароль (пусто: оставить, «-»: убрать)':'Пароль (по желанию)'],...(id?[['x','Удалить?','0',[['0','Нет'],['1','Да, деньги вернуть в свободные']]]]:[])],v=>{
+   if(v.x==='1'){const b=bal(id);if(b)op(id,'free',b,'удаление категории');S.c=S.c.filter(y=>y.id!==id);return}
+   if(!v.n.trim())return 'Введите название';
+   const n={id:id||'c'+Date.now(),n:v.n.trim(),e:v.e||'⭐',s:v.s==='1',g:Math.max(0,cents(v.g)),h:v.pw==='-'?'':v.pw?hash(v.pw):c.h,u:v.u.split(',').map(x=>x.trim()).filter(Boolean)};
+   const old=c.u||[];if(id&&old.length===n.u.length)S.o.forEach(o=>{const i=old.indexOf(o.s);if(o.f===id&&i>=0)o.s=n.u[i]});
+   if(id)Object.assign(cat(id),n);else S.c.push(n);open[n.id]=!v.pw})},
+ unlock(id){const c=cat(id);form('Пароль: '+c.n,[['pw','Пароль (забыли? введите СБРОС: категория удалится, деньги вернутся в свободные)']],v=>{
+   if(v.pw==='СБРОС'){const b=bal(id);if(b)op(id,'free',b,'сброс пароля');S.c=S.c.filter(y=>y!==c);return}
+   if(hash(v.pw)!==c.h)return 'Неверный пароль';open[id]=true},'Открыть')},
+ month(){form('Перенести остатки',[['to','Остатки с полочек для трат','',[['','Оставить на своих местах'],['free','Вернуть в свободные'],...S.c.filter(c=>c.s&&!locked(c)).map(c=>[c.id,'Перенести в «'+c.n+'»'])]]],v=>{
+   if(v.to)S.c.filter(c=>!c.s&&!locked(c)).forEach(c=>{const b=bal(c.id);if(b>0)op(c.id,v.to,b,'остаток месяца')});S.p=Date.now()},'Начать')},
+ del(i){form('Отменить эту операцию?',[],()=>{S.o.splice(+i,1)},'Отменить операцию')},
+ backup(){form('Резервная копия',[['data','Скопируйте этот текст и сохраните. Для восстановления вставьте копию сюда.',JSON.stringify(S)]],v=>{try{const d=JSON.parse(v.data);if(!Array.isArray(d.c)||!Array.isArray(d.o))throw 0;S=d;open={};canSave=true}catch(e){return 'Это не похоже на копию Кубышки'}},'Восстановить')}
+};
+$('app').onclick=e=>{const b=e.target.closest('[data-a]');if(b)act[b.dataset.a](b.dataset.id)};
+$('app').onchange=e=>{if(e.target.id==='file'&&e.target.files[0])setBg(e.target.files[0])};
+$('app').addEventListener('click',e=>{if(e.target.id==='file')picking=true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){picking=false;return}if(!picking){open={};authed=false;close();render()}});
+render();
+</script>
+<script>if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();</script>
+</body>
+</html>
