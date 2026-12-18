@@ -62,7 +62,7 @@ const fresh=()=>({c:[['🛒','Продукты'],['🏠','Жильё'],['🚗','
 let S=fresh(),canSave=true,open={},M=null,Y=new Date().getFullYear();
 const MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 const ask=()=>navigator.credentials.get({publicKey:{challenge:rnd(),allowCredentials:[{type:'public-key',id:unb(S.fp)}],userVerification:'required'}});
-let hq='',hc='',sh={},n=0,authed=false,cfg=false,picking=false,showC=false,showH=false;
+let sec={},hq='',hc='',sh={},n=0,authed=false,cfg=false,picking=false,showC=false,showH=false;
 const BG='kubyshka_bg',b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),unb=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),rnd=()=>crypto.getRandomValues(new Uint8Array(32));
 const getBg=()=>{try{return localStorage.getItem(BG)||''}catch(e){return ''}};
 const say=t=>{const m=$('msg');if(m)m.textContent=t};
@@ -84,6 +84,10 @@ const logo='<svg width="56" height="56" viewBox="0 0 64 64" aria-label="Кубы
 
 const histRow=x=>`<div class="line" style="margin-bottom:8px"><span>${esc(name(x.o.f))} → ${esc(name(x.o.to))}<br><small>${new Date(x.o.d).toLocaleDateString('ru-RU')} ${esc([x.o.s,x.o.note].filter(Boolean).join(', '))}</small></span><span><b>${fmt(x.o.a)}</b> <button data-a="ed" data-id="${x.i}" aria-label="Изменить">✏️</button> <button data-a="del" data-id="${x.i}" aria-label="Отменить">✕</button></span></div>`;
 const stashLog=id=>S.o.map((o,i)=>({o,i})).filter(x=>(x.o.f===id||x.o.to===id)&&x.o.d<end()&&!locked(cat(x.o.f))&&!locked(cat(x.o.to))).sort((a,b)=>b.o.d-a.o.d).slice(0,20).map(histRow).join('')||'<small>Пока пусто.</small>';
+const mkey=(y,m)=>y+'-'+String(m+1).padStart(2,'0');
+const monthOpts=()=>Array.from({length:24},(_,i)=>{const d=new Date(M.y,M.m-6+i,1);return[mkey(d.getFullYear(),d.getMonth()),MN[d.getMonth()]+' '+d.getFullYear()]});
+const paidTo=id=>S.o.reduce((s,o)=>s+(o.to===id&&o.d<end()?o.a:0),0);
+const dueOf=c=>{if(!c.pn||!c.ps)return null;const[sy,sm]=c.ps.split('-').map(Number),k=M.y*12+M.m-(sy*12+sm-1)+1;if(k<1)return 0;return Math.max(0,Math.round(c.g*Math.min(k,c.pn)/c.pn)-paidTo(c.id))};
 const spentIn=(id,y,m)=>{const a=new Date(y,m,1).getTime(),b=new Date(y,m+1,1).getTime();return S.o.reduce((s,o)=>s+(o.f===id&&o.to==='out'&&o.d>=a&&o.d<b?o.a:0),0)};
 const histAll=()=>S.o.map((o,i)=>({o,i})).filter(x=>inM(x.o.d)&&!cat(x.o.f)?.s&&!cat(x.o.to)?.s&&!locked(cat(x.o.f))&&!locked(cat(x.o.to))).sort((a,b)=>b.o.d-a.o.d);
 function histList(){const q=hq.trim().toLowerCase();return histAll().filter(x=>(!hc||x.o.f===hc||x.o.to===hc)&&(!q||[x.o.note,x.o.s,name(x.o.f),name(x.o.to),fmt(x.o.a)].join(' ').toLowerCase().includes(q))).map(histRow).join('')||'<small>Ничего не найдено.</small>'}
@@ -96,16 +100,19 @@ function render(){
  if(S.ah&&!authed){lockScreen();return}
  if(cfg){settings();return}
  if(!M){$('app').innerHTML=`<header>${logo}<h1>Кубышка<small>всё по полочкам</small></h1><button data-a="cfg" aria-label="Настройки">⚙️</button><button data-a="theme" aria-label="Сменить тему">🌓</button></header><div class="row"><button data-a="year" data-id="-1">◀</button><button class="main">${Y}</button><button data-a="year" data-id="1">▶</button></div><div class="months">${MN.map((n,i)=>`<button style="--c:${COL[i%6]}" data-a="pick" data-id="${i}">${n}</button>`).join('')}</div>`;return}
- const total=S.c.filter(c=>!c.s&&!locked(c)).reduce((s,c)=>s+bal(c.id),bal('free'));
+ const total=S.c.filter(c=>!c.s&&!c.d&&!locked(c)).reduce((s,c)=>s+bal(c.id),bal('free'));
  const saved=S.c.filter(c=>c.s&&!locked(c)).reduce((s,c)=>s+bal(c.id),0);
  const period=M.y+' — '+MN[M.m];
  const shelf=(c,i)=>{const col=COL[i%6],b=bal(c.id);
   if(locked(c))return `<div class="shelf" style="--c:${col}"><div class="line"><b>🔒 ${esc(c.n)}</b><b>•••• €</b>${S.fp?`<button data-a="fpc" data-id="${esc(c.id)}" aria-label="Открыть отпечатком">👆</button>`:''}<button data-a="unlock" data-id="${esc(c.id)}">Открыть</button></div></div>`;
   const spent=spentIn(c.id,M.y,M.m),inn=c.d?S.o.reduce((s,o)=>s+(o.to===c.id&&o.d<end()?o.a:0),0):0;
+  const due=c.d?dueOf(c):null,plan=due!==null?`<div class="spent" style="--c:#ff9f1c;margin-top:10px"><small>План: ${c.pn} мес. по ${fmt(Math.round(c.g/c.pn))}. К оплате в этом месяце</small>${fmt(due)}</div>`:'';
   const pct=Math.max(0,Math.min(100,100*(c.d?inn/(c.g||1):b/(c.s&&c.g?c.g:b+spent||1))));
   const lim=c.lm?(spent>c.lm?`<span class="tag bad">Лимит превышен на ${fmt(spent-c.lm)}</span>`:`<span class="tag ${spent>=c.lm*.8?'warn':'ok'}">Лимит ${fmt(c.lm)}: осталось ${fmt(c.lm-spent)}</span>`):'';
-  const info=c.d?`<div class="spent"><small>Должен</small>${fmt(c.g)}</div><div class="row" style="margin-top:10px"><div class="spent" style="--c:#35d6a0"><small>Положил</small>${fmt(inn)}</div><div class="spent" style="--c:#ffc933"><small>Осталось</small>${fmt(Math.max(0,c.g-inn))}</div></div>`:c.s?`<div class="spent"><small>${c.g?'Цель '+fmt(c.g)+', '+Math.round(pct)+'%':'Накоплено'}</small>${fmt(b)}</div>`:`<div class="spent"><small>Потрачено за месяц</small>${fmt(spent)}</div>${lim}`;
-  return `<div class="shelf" style="--c:${col}"><div class="line"><b>${esc(c.e)} ${esc(c.n)}</b><b class="${b<0?'neg':''}">${fmt(b)}</b></div><div class="bar"><i style="width:${pct}%"></i></div><div class="btns"><button data-a="buy" data-id="${esc(c.id)}">Списание</button><button data-a="fill" data-id="${esc(c.id)}">${c.d?'Положить':'Пополнить'}</button>${c.h?`<button data-a="lock" data-id="${esc(c.id)}" aria-label="Закрыть паролем">🔒</button>`:''}<button data-a="edit" data-id="${esc(c.id)}" aria-label="Настроить">⚙️</button></div>${info}${c.s?`<div class="row"><button data-a="sh" data-id="${esc(c.id)}">История заначки ${sh[c.id]?'▲':'▼'}</button></div>${sh[c.id]?stashLog(c.id):''}`:''}</div>`};
+  const info=c.d?`<div class="spent"><small>Должен</small>${fmt(c.g)}</div><div class="row" style="margin-top:10px"><div class="spent" style="--c:#35d6a0"><small>Положил</small>${fmt(inn)}</div><div class="spent" style="--c:#ffc933"><small>Осталось</small>${fmt(Math.max(0,c.g-inn))}</div></div>${plan}`:c.s?`<div class="spent"><small>${c.g?'Цель '+fmt(c.g)+', '+Math.round(pct)+'%':'Накоплено'}</small>${fmt(b)}</div>`:`<div class="spent"><small>Потрачено за месяц</small>${fmt(spent)}</div>${lim}`;
+  return `<div class="shelf" style="--c:${col}"><div class="line"><b>${esc(c.e)} ${esc(c.n)}</b><b class="${b<0&&!c.d?'neg':''}">${c.d?'осталось '+fmt(Math.max(0,c.g-inn)):fmt(b)}</b></div><div class="bar"><i style="width:${pct}%"></i></div><div class="btns">${c.d?'':`<button data-a="buy" data-id="${esc(c.id)}">Списание</button>`}${S.fb&&!c.d?`<button data-a="fill" data-id="${esc(c.id)}">Пополнить</button>`:''}${c.h?`<button data-a="lock" data-id="${esc(c.id)}" aria-label="Закрыть паролем">🔒</button>`:''}<button data-a="edit" data-id="${esc(c.id)}" aria-label="Настроить">⚙️</button></div>${info}${c.s?`<div class="row"><button data-a="sh" data-id="${esc(c.id)}">История заначки ${sh[c.id]?'▲':'▼'}</button></div>${sh[c.id]?stashLog(c.id):''}`:''}</div>`};
+ const secBtn=(k,t,v)=>`<div class="row"><button data-a="sec" data-id="${k}" aria-expanded="${!!sec[k]}">${t} · ${v} ${sec[k]?'▲':'▼'}</button></div>`;
+ const shelfSum=S.c.filter(c=>!c.s&&!c.d&&!locked(c)).reduce((s,c)=>s+bal(c.id),0),debtLeft=S.c.filter(c=>c.d&&!locked(c)).reduce((s,c)=>s+Math.max(0,c.g-paidTo(c.id)),0);
  const list=f=>S.c.map((c,i)=>f(c)?shelf(c,i):'').join('');
  const pm=new Date(M.y,M.m-1,1),spentBy=S.c.map((c,i)=>{const z=c.s||locked(c);return{c,i,v:z?0:spentIn(c.id,M.y,M.m),p:z?0:spentIn(c.id,pm.getFullYear(),pm.getMonth())}}).filter(x=>x.v||x.p).sort((a,b)=>b.v-a.v);
  const tv=spentBy.reduce((s,x)=>s+x.v,0),tp=spentBy.reduce((s,x)=>s+x.p,0),mx=Math.max(1,...spentBy.map(x=>Math.max(x.v,x.p)));
@@ -113,8 +120,10 @@ function render(){
 
  $('app').innerHTML=`<header>${logo}<h1>Кубышка<small>всё по полочкам</small></h1><button data-a="theme" aria-label="Сменить тему">🌓</button></header>
  ${canSave?'':'<p class="neg">Не удалось прочитать сохранённые данные, изменения не записываются.</p>'}
- <div class="hero"><div class="row" style="margin:0 0 10px"><button data-a="home">📅 ${period}</button></div><small>Деньги на месяц (без заначек)</small><div class="big">${fmt(total)}</div><small>Свободно, не разложено: ${fmt(bal('free'))}</small><div class="row"><button data-a="income">Пополнить</button><button data-a="move" data-id="free">Разложить</button><button data-a="stash">🐷 В заначку</button></div></div>
- <h2>Полочки</h2>${list(c=>!c.s&&!c.d)}<h2>Заначки</h2><p><b>Накоплено: ${fmt(saved)}</b></p>${list(c=>c.s)}${S.c.some(c=>c.d)?'<h2>Долги</h2>'+list(c=>c.d):''}
+ <div class="hero"><div class="row" style="margin:0 0 10px"><button data-a="home">📅 ${period}</button></div><small>Деньги на месяц (без заначек)</small><div class="big">${fmt(total)}</div><small>Свободно, не разложено: ${fmt(bal('free'))}</small><div class="row"><button data-a="income">Пополнить</button><button data-a="dist" class="main">Распределить</button></div></div>
+ ${secBtn('p','🧺 Полочки',fmt(shelfSum))}${sec.p?list(c=>!c.s&&!c.d)||'<small>Нет категорий.</small>':''}
+ ${secBtn('s','🐷 Заначки',fmt(saved))}${sec.s?list(c=>c.s)||'<small>Нет заначек.</small>':''}
+ ${S.c.some(c=>c.d)?secBtn('d','🤝 Долги','осталось '+fmt(debtLeft))+(sec.d?list(c=>c.d):''):''}
  <div class="row"><button data-a="add">Новая категория</button><button data-a="month">Перенести остатки</button></div>
  <div class="row"><button data-a="tgc" aria-expanded="${showC}">📊 Расходы за месяц ${showC?'▲':'▼'}</button></div>${showC?`<p><b>Всего ${fmt(tv)}</b><br><small>прошлый месяц ${fmt(tp)}</small> ${diff(tv,tp)}</p>`+(spentBy.map(x=>`<div style="--c:${COL[x.i%6]}"><div class="line"><span>${esc(x.c.e)} ${esc(x.c.n)}</span><b>${fmt(x.v)}</b></div><div class="bar"><i style="width:${100*x.v/mx}%"></i></div><small>прошлый месяц ${fmt(x.p)}</small> ${diff(x.v,x.p)}</div>`).join('')||'<small>Запишите первое списание, и здесь появится график.</small>'):''}
  <div class="row"><button data-a="tgh" aria-expanded="${showH}">🧾 История ${showH?'▲':'▼'}</button></div>${showH?`<div class="row"><input id="hq" placeholder="🔍 Поиск" value="${esc(hq)}"><select id="hc"><option value="">Все категории</option>${S.c.filter(c=>!c.s&&!locked(c)).map(c=>`<option value="${esc(c.id)}" ${c.id===hc?'selected':''}>${esc(c.e+' '+c.n)}</option>`).join('')}</select></div><div id="hl">${histList()}</div>`:''}
@@ -123,7 +132,7 @@ function render(){
 
 function applyBg(){const i=getBg(),v='color-mix(in srgb,var(--bg) 55%,transparent)';document.body.style.background=i.startsWith('data:image/')?`linear-gradient(${v},${v}),url("${i}") center/cover fixed`:''}
 function lockScreen(){$('app').innerHTML=`<header>${logo}<h1>Кубышка<small>закрыта на замок</small></h1></header><div class="shelf" style="--c:#a87bff;margin-top:20px"><label>Пароль<input id="lp" type="password" style="width:100%"></label><p id="msg" class="neg"></p><div class="row"><button data-a="enter" class="main">Войти</button>${S.fp?'<button data-a="touch">👆 Отпечаток</button>':''}</div><p><small>Забыли пароль? Введите СТЕРЕТЬ: все данные приложения будут удалены.</small></p></div>`}
-function settings(){$('app').innerHTML=`<header>${logo}<h1>Настройки</h1></header><h2>Вход</h2><div class="row"><button data-a="setpw">${S.ah?'Изменить или убрать пароль':'Задать пароль'}</button><button data-a="finger">${S.fp?'Отключить отпечаток':'👆 Включить отпечаток'}</button></div><p id="msg" class="neg"></p><h2>Названия полей</h2><div class="row"><button data-a="labels">Изменить названия</button></div><h2>Синхронизация</h2><div class="row">${getCfg()?'<button data-a="now" class="main">Синхронизировать</button><button data-a="off">Отключить</button>':'<button data-a="connect">Подключить</button>'}</div><p id="st">${esc(status)}</p><h2>Фон</h2><label>Выбрать картинку или фото<input id="file" type="file" accept="image/*" style="width:100%"></label><div class="row"><button data-a="nobg">Убрать фон</button><button data-a="home" class="main">Готово</button></div>`}
+function settings(){$('app').innerHTML=`<header>${logo}<h1>Настройки</h1></header><h2>Вход</h2><div class="row"><button data-a="setpw">${S.ah?'Изменить или убрать пароль':'Задать пароль'}</button><button data-a="finger">${S.fp?'Отключить отпечаток':'👆 Включить отпечаток'}</button></div><p id="msg" class="neg"></p><h2>Названия полей</h2><div class="row"><button data-a="labels">Изменить названия</button></div><h2>Карточки категорий</h2><div class="row"><button data-a="tfb">Кнопка «Пополнить» в карточках: ${S.fb?'включена':'выключена'}</button></div><h2>Синхронизация</h2><div class="row">${getCfg()?'<button data-a="now" class="main">Синхронизировать</button><button data-a="off">Отключить</button>':'<button data-a="connect">Подключить</button>'}</div><p id="st">${esc(status)}</p><h2>Фон</h2><label>Выбрать картинку или фото<input id="file" type="file" accept="image/*" style="width:100%"></label><div class="row"><button data-a="nobg">Убрать фон</button><button data-a="home" class="main">Готово</button></div>`}
 function setBg(file){const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,1200/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);try{localStorage.setItem(BG,c.toDataURL('image/jpeg',.7));render()}catch(e){say('Не получилось сохранить: мало места. Выберите картинку поменьше.')}};img.onerror=()=>say('Этот файл не открывается как картинка.');img.src=u}
 function buyForm(id){const c=cat(id),u=c.u||[];
  const row=()=>`<div class="item shelf" style="--c:#a87bff;margin-top:10px">${u.length?`<label>Подкатегория<select class="s">${u.map(x=>`<option>${esc(x)}</option>`).join('')}<option value="">Без подкатегории</option></select></label>`:''}<label>${esc(S.la||'Сумма, €')}<input class="a" inputmode="decimal"></label><label>${esc(c.ln||S.ln||'Что купили')}<input class="n"></label></div>`;
@@ -217,6 +226,18 @@ const act={
  now(){sync()},
  off(){setCfg(null);status='';render()},
  connect(){form('Подключить синхронизацию',[['pwt','Ключ доступа GitHub (только gist)'],['pw','Пароль шифрования (на всех устройствах одинаковый, от 8 знаков)']],v=>{if(!v.pwt.trim())return 'Вставьте ключ доступа';if(v.pw.length<8)return 'Пароль короче 8 знаков';setCfg({t:v.pwt.trim(),p:v.pw});setTimeout(()=>{render();sync()})},'Подключить')},
+ sec(k){sec[k]=!sec[k];render()},
+ tfb(){S.fb=!S.fb;save();render()},
+ dist(){const free=bal('free'),list=S.c.filter(c=>!(c.d&&Math.max(0,c.g-paidTo(c.id))===0)),dd=drafts.dist||{};
+  $('box').innerHTML=`<h2>Распределение</h2><p>Свободно: <b>${fmt(free)}</b><br><b id="left"></b></p>${list.map(c=>{const due=c.d?dueOf(c):null,v=dd[c.id]!==undefined?dd[c.id]:(due?(due/100).toFixed(2):'');return`<label>${c.h?'🔒 ':esc(c.e)+' '}${esc(c.n)}${c.d?` <small>${due!==null?'к оплате '+fmt(due):'долг'}</small>`:''}<input class="dx" data-id="${esc(c.id)}" inputmode="decimal" value="${esc(v)}"></label>`}).join('')}<p id="err" class="neg" role="alert"></p><div class="row"><button id="no">Закрыть</button><button id="yes" class="main">Разложить</button></div>`;
+  $('m').style.display='flex';
+  const vals=()=>[...document.querySelectorAll('.dx')].map(x=>({id:x.dataset.id,raw:x.value,a:cents(x.value)})),left=()=>free-vals().reduce((s,r)=>s+Math.max(0,r.a),0);
+  const upd=()=>{const l=left();$('left').textContent='Останется свободным: '+fmt(l);$('left').className=l<0?'neg':'';$('err').textContent=''};upd();
+  $('box').oninput=upd;cur={k:'dist',get:()=>{const o={};vals().forEach(r=>o[r.id]=r.raw);return o}};
+  $('no').onclick=close;
+  $('yes').onclick=()=>{const l=vals().filter(r=>r.raw.trim());if(!l.length||l.some(r=>r.a<=0)){$('err').textContent='Введите суммы больше нуля';return}
+   if(left()<0){$('err').textContent='Не хватает: свободно '+fmt(free);return}
+   l.forEach(r=>op('free',r.id,r.a,'распределение'));putDraft('dist',null);save();close();render();toast('Разложено '+fmt(l.reduce((s,r)=>s+r.a,0)))}},
  async touch(){picking=true;try{await ask();authed=true;render()}catch(e){say('Не получилось, войдите по паролю.')}picking=false},
  nobg(){try{localStorage.removeItem(BG)}catch(e){}render()},
  year(d){Y+=+d;render()},
@@ -226,10 +247,10 @@ const act={
  tgc(){showC=!showC;render()},
  tgh(){showH=!showH;render()},
  edit(id,p){const c=cat(id)||(p?{e:p[0],n:p[1],s:p[3]===1,d:p[3]===2,g:0,h:'',u:p[2]}:{e:'⭐',n:'',s:false,g:0,h:''});
-  form(id?'Настроить':'Новая категория',[['n','Название',c.n],['e','Значок',c.e],['s','Тип',c.s?'1':c.d?'2':'0',[['0','Полочка для трат'],['1','Заначка'],['2','Долг']]],['u','Подкатегории (через запятую)',(c.u||[]).join(', ')],['g','Цель заначки или сумма долга, €',c.g?c.g/100:''],['lm','Лимит трат на месяц, € (пусто: без лимита)',c.lm?c.lm/100:''],['pw',c.h?'Новый пароль (пусто: оставить, «-»: убрать)':'Пароль (по желанию)'],...(id?[['x','Удалить?','0',[['0','Нет'],['1','Да, деньги вернуть в свободные']]]]:[])],v=>{
+  form(id?'Настроить':'Новая категория',[['n','Название',c.n],['e','Значок',c.e],['s','Тип',c.s?'1':c.d?'2':'0',[['0','Полочка для трат'],['1','Заначка'],['2','Долг']]],['u','Подкатегории (через запятую)',(c.u||[]).join(', ')],['g','Цель заначки или сумма долга, €',c.g?c.g/100:''],['lm','Лимит трат на месяц, € (пусто: без лимита)',c.lm?c.lm/100:''],['pn','Долг: на сколько месяцев разделить (пусто: без плана)',c.pn||''],['ps','Долг: платить с месяца',c.ps||mkey(M.y,M.m),monthOpts()],['pw',c.h?'Новый пароль (пусто: оставить, «-»: убрать)':'Пароль (по желанию)'],...(id?[['x','Удалить?','0',[['0','Нет'],['1','Да, деньги вернуть в свободные']]]]:[])],v=>{
    if(v.x==='1'){const b=bal(id);if(b)op(id,'free',b,'удаление категории');S.c=S.c.filter(y=>y.id!==id);return}
    if(!v.n.trim())return 'Введите название';
-   const n={id:id||'c'+Date.now(),n:v.n.trim(),e:v.e||'⭐',s:v.s==='1',d:v.s==='2',lm:Math.max(0,cents(v.lm)),g:Math.max(0,cents(v.g)),h:v.pw==='-'?'':v.pw?hash(v.pw):c.h,u:v.u.split(',').map(x=>x.trim()).filter(Boolean)};
+   const n={id:id||'c'+Date.now(),n:v.n.trim(),e:v.e||'⭐',s:v.s==='1',d:v.s==='2',lm:Math.max(0,cents(v.lm)),pn:v.s==='2'?Math.max(0,parseInt(v.pn)||0):0,ps:v.ps,g:Math.max(0,cents(v.g)),h:v.pw==='-'?'':v.pw?hash(v.pw):c.h,u:v.u.split(',').map(x=>x.trim()).filter(Boolean)};
    const old=c.u||[];if(id&&old.length===n.u.length)S.o.forEach(o=>{const i=old.indexOf(o.s);if(o.f===id&&i>=0)o.s=n.u[i]});
    if(id)Object.assign(cat(id),n);else S.c.push(n);open[n.id]=!v.pw})},
  unlock(id){const c=cat(id);form('Пароль: '+c.n,[['pw','Пароль (забыли? введите СБРОС: категория удалится, деньги вернутся в свободные)']],v=>{
