@@ -66,7 +66,7 @@ const fresh=()=>({c:[['🛒','Продукты'],['🏠','Жильё'],['🚗','
 let S=fresh(),canSave=true,open={},M=null,Y=new Date().getFullYear();
 const MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 const ask=()=>navigator.credentials.get({publicKey:{challenge:rnd(),allowCredentials:[{type:'public-key',id:unb(S.fp)}],userVerification:'required'}});
-let xp={},sec={},hq='',hc='',sh={},n=0,authed=false,cfg=false,picking=false,showC=false,showH=false;
+let hs={},xp={},sec={},hq='',hc='',sh={},n=0,authed=false,cfg=false,picking=false,showC=false,showH=false;
 const BG='kubyshka_bg',b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),unb=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),rnd=()=>crypto.getRandomValues(new Uint8Array(32));
 const getBg=()=>{try{return localStorage.getItem(BG)||''}catch(e){return ''}};
 const say=t=>{const m=$('msg');if(m)m.textContent=t};
@@ -94,7 +94,8 @@ const paidTo=id=>S.o.reduce((s,o)=>s+(o.to===id&&o.d<end()?o.a:0),0);
 const dueOf=c=>{if(!c.pn||!c.ps)return null;const[sy,sm]=c.ps.split('-').map(Number),k=M.y*12+M.m-(sy*12+sm-1)+1;if(k<1)return 0;return Math.max(0,(c.pa?Math.min(c.g,c.pa*k):Math.round(c.g*Math.min(k,c.pn)/c.pn))-paidTo(c.id))};
 const spentIn=(id,y,m)=>{const a=new Date(y,m,1).getTime(),b=new Date(y,m+1,1).getTime();return S.o.reduce((s,o)=>s+(o.f===id&&o.to==='out'&&o.d>=a&&o.d<b?o.a:0),0)};
 const histAll=()=>S.o.map((o,i)=>({o,i})).filter(x=>inM(x.o.d)&&!cat(x.o.f)?.s&&!cat(x.o.to)?.s&&!locked(cat(x.o.f))&&!locked(cat(x.o.to))).sort((a,b)=>b.o.d-a.o.d);
-function histList(){const q=hq.trim().toLowerCase();return histAll().filter(x=>(!hc||x.o.f===hc||x.o.to===hc)&&(!q||[x.o.note,x.o.s,name(x.o.f),name(x.o.to),fmt(x.o.a)].join(' ').toLowerCase().includes(q))).map(histRow).join('')||'<small>Ничего не найдено.</small>'}
+function histList(){const q=hq.trim().toLowerCase(),all=histAll().filter(x=>(!hc||x.o.f===hc||x.o.to===hc)&&(!q||[x.o.note,x.o.s,name(x.o.f),name(x.o.to),fmt(x.o.a)].join(' ').toLowerCase().includes(q)));
+ return [['in','💰 Пополнения',x=>x.o.f==='in'],['out','🛍️ Списания',x=>x.o.to==='out'],['mv','🔀 Распределения и возвраты',x=>x.o.f!=='in'&&x.o.to!=='out']].map(([k,t,f])=>{const l=all.filter(f),open=hs[k]||!!q;return`<div class="row"><button data-a="hg" data-id="${k}" aria-expanded="${open}">${t} · ${l.length} · ${fmt(l.reduce((s,x)=>s+x.o.a,0))} ${open?'▲':'▼'}</button></div>${open?l.map(histRow).join('')||'<small>Пусто.</small>':''}`}).join('')}
 const DK='kubyshka_drafts',drafts=(()=>{try{return JSON.parse(localStorage.getItem(DK))||{}}catch(e){return {}}})();
 const putDraft=(k,v)=>{if(v===null)delete drafts[k];else drafts[k]=v;try{localStorage.setItem(DK,JSON.stringify(drafts))}catch(e){}};
 const noDraft=k=>/^pw|^data$/.test(k);let cur=null;
@@ -124,7 +125,7 @@ function render(){
 
  $('app').innerHTML=`<header>${logo}<h1>Кубышка<small>всё по полочкам</small></h1><button data-a="theme" aria-label="Сменить тему">🌓</button></header>
  ${canSave?'':'<p class="neg">Не удалось прочитать сохранённые данные, изменения не записываются.</p>'}
- <div class="hero"><div class="row" style="margin:0 0 10px"><button data-a="home">📅 ${period}</button></div><small>Деньги на месяц (без заначек)</small><div class="big">${fmt(total)}</div><small>${bal('free')<0?`<span class="alarm"><span class="blink">⚠️</span> НЕ ХВАТАЕТ ${fmt(-bal('free'))}</span><br>`:''}Свободно, не разложено: ${fmt(bal('free'))}</small><div class="row"><button data-a="income">Пополнить</button><button data-a="dist" class="main">Распределить</button></div></div>
+ <div class="hero"><div class="row" style="margin:0 0 10px"><button data-a="home">📅 ${period}</button></div><small>Деньги на месяц (без заначек)</small><div class="big">${fmt(total)}</div><small>${bal('free')<0?`<span class="alarm"><span class="blink">⚠️</span> НЕ ХВАТАЕТ ${fmt(-bal('free'))}</span><br>`:''}Свободно, не разложено: ${fmt(bal('free'))}</small><div class="row"><button data-a="income">Пополнить</button><button data-a="dist" class="main">Распределить</button></div><div class="row"><button data-a="back">↩️ Вернуть остатки с полочек</button></div></div>
  ${secBtn('p','🧺 Полочки',fmt(shelfSum))}${sec.p?list(c=>!c.s&&!c.d)||'<small>Нет категорий.</small>':''}
  ${secBtn('s','🐷 Заначки',fmt(saved))}${sec.s?list(c=>c.s)||'<small>Нет заначек.</small>':''}
  ${S.c.some(c=>c.d)?secBtn('d','🤝 Долги','осталось '+fmt(debtLeft))+(sec.d?list(c=>c.d):''):''}
@@ -237,6 +238,17 @@ const act={
  off(){setCfg(null);status='';render()},
  connect(){form('Подключить синхронизацию',[['pwt','Ключ доступа GitHub (только gist)'],['pw','Пароль шифрования (на всех устройствах одинаковый, от 8 знаков)']],v=>{if(!v.pwt.trim())return 'Вставьте ключ доступа';if(v.pw.length<8)return 'Пароль короче 8 знаков';setCfg({t:v.pwt.trim(),p:v.pw});setTimeout(()=>{render();sync()})},'Подключить')},
  xp(id){xp[id]=!xp[id];render()},
+ hg(k){hs[k]=!hs[k];$('hl').innerHTML=histList()},
+ back(){const l=S.c.filter(c=>!c.s&&!c.d&&!locked(c)&&bal(c.id)>0);if(!l.length)return toast('На полочках нет остатков');const dd=drafts.back||{};
+  $('box').innerHTML=`<h2>Вернуть остатки</h2><p>Деньги вернутся в «Свободные», а потом их можно распределить туда, где не хватает.</p><div class="row"><button id="all">Вернуть всё</button></div>${l.map(c=>`<label>${esc(c.e)} ${esc(c.n)} <small>осталось ${fmt(bal(c.id))}</small><input class="bx" data-id="${esc(c.id)}" inputmode="decimal" value="${esc(dd[c.id]??'')}"></label>`).join('')}<p><b id="tot"></b></p><p id="err" class="neg" role="alert"></p><div class="row"><button id="no">Закрыть</button><button id="yes" class="main">Вернуть</button></div><div class="row"><button id="yd">Вернуть и распределить</button></div>`;
+  $('m').style.display='flex';
+  const vals=()=>[...document.querySelectorAll('.bx')].map(x=>({id:x.dataset.id,raw:x.value,a:cents(x.value)})),upd=()=>{$('tot').textContent='Вернуть: '+fmt(vals().reduce((s,r)=>s+Math.max(0,r.a),0));$('err').textContent=''};upd();
+  $('box').oninput=upd;cur={k:'back',get:()=>{const o={};vals().forEach(r=>o[r.id]=r.raw);return o}};
+  $('all').onclick=()=>{document.querySelectorAll('.bx').forEach(x=>x.value=(bal(x.dataset.id)/100).toFixed(2));upd();putDraft('back',cur.get())};
+  $('no').onclick=close;
+  const go=next=>{const r=vals().filter(r=>r.raw.trim());if(!r.length||r.some(x=>x.a<=0)){$('err').textContent='Введите суммы больше нуля';return}const bad=r.find(x=>x.a>bal(x.id));if(bad){$('err').textContent='В «'+cat(bad.id).n+'» осталось только '+fmt(bal(bad.id));return}
+   r.forEach(x=>op(x.id,'free',x.a,'возврат остатка'));putDraft('back',null);save();close();render();toast('Возвращено '+fmt(r.reduce((s,x)=>s+x.a,0)));if(next)act.dist()};
+  $('yes').onclick=()=>go(false);$('yd').onclick=()=>go(true)},
  sec(k){sec[k]=!sec[k];render()},
  tfb(){S.fb=!S.fb;save();render()},
  dist(){const free=bal('free'),list=S.c.filter(c=>!(c.d&&Math.max(0,c.g-paidTo(c.id))===0)),dd=drafts.dist||{};
