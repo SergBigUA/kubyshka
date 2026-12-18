@@ -87,7 +87,7 @@ const stashLog=id=>S.o.map((o,i)=>({o,i})).filter(x=>(x.o.f===id||x.o.to===id)&&
 const mkey=(y,m)=>y+'-'+String(m+1).padStart(2,'0');
 const monthOpts=()=>Array.from({length:24},(_,i)=>{const d=new Date(M.y,M.m-6+i,1);return[mkey(d.getFullYear(),d.getMonth()),MN[d.getMonth()]+' '+d.getFullYear()]});
 const paidTo=id=>S.o.reduce((s,o)=>s+(o.to===id&&o.d<end()?o.a:0),0);
-const dueOf=c=>{if(!c.pn||!c.ps)return null;const[sy,sm]=c.ps.split('-').map(Number),k=M.y*12+M.m-(sy*12+sm-1)+1;if(k<1)return 0;return Math.max(0,Math.round(c.g*Math.min(k,c.pn)/c.pn)-paidTo(c.id))};
+const dueOf=c=>{if(!c.pn||!c.ps)return null;const[sy,sm]=c.ps.split('-').map(Number),k=M.y*12+M.m-(sy*12+sm-1)+1;if(k<1)return 0;return Math.max(0,(c.pa?Math.min(c.g,c.pa*k):Math.round(c.g*Math.min(k,c.pn)/c.pn))-paidTo(c.id))};
 const spentIn=(id,y,m)=>{const a=new Date(y,m,1).getTime(),b=new Date(y,m+1,1).getTime();return S.o.reduce((s,o)=>s+(o.f===id&&o.to==='out'&&o.d>=a&&o.d<b?o.a:0),0)};
 const histAll=()=>S.o.map((o,i)=>({o,i})).filter(x=>inM(x.o.d)&&!cat(x.o.f)?.s&&!cat(x.o.to)?.s&&!locked(cat(x.o.f))&&!locked(cat(x.o.to))).sort((a,b)=>b.o.d-a.o.d);
 function histList(){const q=hq.trim().toLowerCase();return histAll().filter(x=>(!hc||x.o.f===hc||x.o.to===hc)&&(!q||[x.o.note,x.o.s,name(x.o.f),name(x.o.to),fmt(x.o.a)].join(' ').toLowerCase().includes(q))).map(histRow).join('')||'<small>Ничего не найдено.</small>'}
@@ -106,7 +106,7 @@ function render(){
  const shelf=(c,i)=>{const col=COL[i%6],b=bal(c.id);
   if(locked(c))return `<div class="shelf" style="--c:${col}"><div class="line"><b>🔒 ${esc(c.n)}</b><b>•••• €</b>${S.fp?`<button data-a="fpc" data-id="${esc(c.id)}" aria-label="Открыть отпечатком">👆</button>`:''}<button data-a="unlock" data-id="${esc(c.id)}">Открыть</button></div></div>`;
   const spent=spentIn(c.id,M.y,M.m),inn=c.d?S.o.reduce((s,o)=>s+(o.to===c.id&&o.d<end()?o.a:0),0):0;
-  const due=c.d?dueOf(c):null,plan=due!==null?`<div class="spent" style="--c:#ff9f1c;margin-top:10px"><small>План: ${c.pn} мес. по ${fmt(Math.round(c.g/c.pn))}. К оплате в этом месяце</small>${fmt(due)}</div>`:'';
+  const due=c.d?dueOf(c):null,plan=due!==null?`<div class="spent" style="--c:#ff9f1c;margin-top:10px"><small>План: ${c.pn} мес. по ${fmt(c.pa||Math.round(c.g/c.pn))}. К оплате в этом месяце</small>${fmt(due)}</div>`:'';
   const pct=Math.max(0,Math.min(100,100*(c.d?inn/(c.g||1):b/(c.s&&c.g?c.g:b+spent||1))));
   const lim=c.lm?(spent>c.lm?`<span class="tag bad">Лимит превышен на ${fmt(spent-c.lm)}</span>`:`<span class="tag ${spent>=c.lm*.8?'warn':'ok'}">Лимит ${fmt(c.lm)}: осталось ${fmt(c.lm-spent)}</span>`):'';
   const info=c.d?`<div class="spent"><small>Должен</small>${fmt(c.g)}</div><div class="row" style="margin-top:10px"><div class="spent" style="--c:#35d6a0"><small>Положил</small>${fmt(inn)}</div><div class="spent" style="--c:#ffc933"><small>Осталось</small>${fmt(Math.max(0,c.g-inn))}</div></div>${plan}`:c.s?`<div class="spent"><small>${c.g?'Цель '+fmt(c.g)+', '+Math.round(pct)+'%':'Накоплено'}</small>${fmt(b)}</div>`:`<div class="spent"><small>Потрачено за месяц</small>${fmt(spent)}</div>${lim}`;
@@ -152,7 +152,13 @@ function buyForm(id){const c=cat(id),u=c.u||[];
 function toast(t){const e=document.createElement('div');e.textContent=t;e.setAttribute('role','status');e.style.cssText='position:fixed;left:16px;right:16px;top:calc(12px + env(safe-area-inset-top,0px));background:#17b890;color:#06251c;padding:14px;border-radius:14px;font-weight:800;text-align:center;z-index:9';document.body.appendChild(e);setTimeout(()=>e.remove(),2500)}
 const P=[['🛒','Продукты','Хлеб,Молочное,Мясо и рыба,Овощи и фрукты,Напитки'],['🏠','Жильё','Аренда,Коммуналка,Электричество,Интернет,Ремонт'],['🚗','Авто','Топливо,Страховка,Ремонт,Парковка,Мойка'],['🚌','Транспорт','Билеты,Проездной,Такси'],['💊','Здоровье','Аптека,Врач,Стоматолог'],['👕','Одежда','Одежда,Обувь,Аксессуары'],['🍽️','Кафе','Обед,Кофе,Доставка'],['🎉','Развлечения','Кино,Игры,Хобби,Подписки'],['📱','Связь','Мобильный,Интернет,Подписки'],['👶','Дети','Школа,Игрушки,Одежда,Кружки'],['🐾','Питомцы','Корм,Ветеринар,Игрушки'],['🎁','Подарки','Дни рождения,Праздники'],['🖨️','3D-печать','Пластик,Запчасти,Модели'],['🌴','Отпуск','',1],['🐷','Заначка','',1],['🤝','Долг','',2]].map(x=>[x[0],x[1],x[2]?x[2].split(','):[],x[3]]);
 const ICONS=[...P.map(x=>x[0]),'💰','⭐','📚','✈️','🏋️','💄','🔧','💻','🎣','🌱'];
-function decorate(){const e=$('f_e'),u=$('f_u');if(!e||!u)return;
+function debtUi(){const t=$('f_s');if(!t||!$('f_pn'))return;
+ const pv=document.createElement('p');pv.className='dbt';pv.style.fontWeight='800';$('f_ps').parentNode.after(pv);
+ const upd=()=>{const dbt=t.value==='2';$('box').querySelectorAll('.dbt').forEach(x=>x.style.display=dbt?'':'none');
+  const g=cents($('f_g').value),pa=cents($('f_pa').value),pn=parseInt($('f_pn').value)||0,n=pa>0?Math.ceil(g/pa):pn;
+  pv.textContent=g&&n?(pa>0?`${fmt(g)} по ${fmt(pa)} = ${n} мес.`+(g-pa*(n-1)<pa?`, последний платёж ${fmt(g-pa*(n-1))}`:''):`${fmt(g)} на ${n} мес. = по ${fmt(Math.round(g/n))}`):''};
+ ['f_s','f_g','f_pn','f_pa'].forEach(i=>{$(i).addEventListener('input',upd);$(i).addEventListener('change',upd)});upd()}
+function decorate(){debtUi();const e=$('f_e'),u=$('f_u');if(!e||!u)return;
  const chips=(after,list,fn)=>{const d=document.createElement('div');d.className='chips';list.forEach(t=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>fn(t);d.appendChild(b)});after.after(d);return d};
  let sd;const subsFor=()=>{if(sd)sd.remove();const p=P.find(x=>x[0]===e.value);sd=chips(u.parentNode,p?p[2].map(x=>'+ '+x):[],t=>{const l=u.value.split(',').map(x=>x.trim()).filter(Boolean),s=t.slice(2);if(!l.includes(s))l.push(s);u.value=l.join(', ')})};
  chips(e.parentNode,ICONS,t=>{e.value=t;subsFor()});e.oninput=subsFor;subsFor()}
@@ -194,9 +200,9 @@ function conflict(c,r){const when=m=>new Date(m).toLocaleString('ru-RU');
  $('mine').onclick=async()=>{close();try{await push(c);note('Отправлено в облако')}catch(e){note(e.message)}}}
 function form(title,fields,ok,btn='Сохранить'){
  const orig=fields,dk=title+'|'+String(fields[0]&&fields[0][2]||''),d=drafts[dk]||{};
- fields=fields.map(f=>[f[0],f[1],!noDraft(f[0])&&d[f[0]]!==undefined?d[f[0]]:f[2],f[3]]);
+ fields=fields.map(f=>[f[0],f[1],!noDraft(f[0])&&d[f[0]]!==undefined?d[f[0]]:f[2],f[3],f[4]]);
  cur={k:dk,get:()=>{const o={};fields.forEach(f=>{if(!noDraft(f[0]))o[f[0]]=$('f_'+f[0]).value});return o}};
- $('box').innerHTML=`<h2>${esc(title)}</h2>${drafts[dk]?'<p><small>Восстановлен несохранённый ввод. <button id="fresh">Начать заново</button></small></p>':''}`+fields.map(([k,l,v='',opts])=>`<label>${l}${opts?`<select id="f_${k}">${opts.map(o=>`<option value="${esc(o[0])}" ${o[0]===v?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`:k==='data'?`<textarea id="f_${k}" rows="6">${esc(v)}</textarea>`:`<input id="f_${k}" value="${esc(v)}" ${k.startsWith('pw')?'type="password"':''} ${k==='a'||k==='g'||k==='lm'?'inputmode="decimal"':''}>`}</label>`).join('')+`<p id="err" class="neg"></p><div class="row"><button id="no">Закрыть</button><button id="yes" class="main">${btn}</button></div>`;
+ $('box').innerHTML=`<h2>${esc(title)}</h2>${drafts[dk]?'<p><small>Восстановлен несохранённый ввод. <button id="fresh">Начать заново</button></small></p>':''}`+fields.map(([k,l,v='',opts,cls])=>`<label ${cls?`class="${cls}"`:''}>${l}${opts?`<select id="f_${k}">${opts.map(o=>`<option value="${esc(o[0])}" ${o[0]===v?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`:k==='data'?`<textarea id="f_${k}" rows="6">${esc(v)}</textarea>`:`<input id="f_${k}" value="${esc(v)}" ${k.startsWith('pw')?'type="password"':''} ${k==='a'||k==='g'||k==='lm'||k==='pa'?'inputmode="decimal"':''}>`}</label>`).join('')+`<p id="err" class="neg"></p><div class="row"><button id="no">Закрыть</button><button id="yes" class="main">${btn}</button></div>`;
  $('m').style.display='flex';
  decorate();
  $('no').onclick=close;
@@ -247,10 +253,11 @@ const act={
  tgc(){showC=!showC;render()},
  tgh(){showH=!showH;render()},
  edit(id,p){const c=cat(id)||(p?{e:p[0],n:p[1],s:p[3]===1,d:p[3]===2,g:0,h:'',u:p[2]}:{e:'⭐',n:'',s:false,g:0,h:''});
-  form(id?'Настроить':'Новая категория',[['n','Название',c.n],['e','Значок',c.e],['s','Тип',c.s?'1':c.d?'2':'0',[['0','Полочка для трат'],['1','Заначка'],['2','Долг']]],['u','Подкатегории (через запятую)',(c.u||[]).join(', ')],['g','Цель заначки или сумма долга, €',c.g?c.g/100:''],['lm','Лимит трат на месяц, € (пусто: без лимита)',c.lm?c.lm/100:''],['pn','Долг: на сколько месяцев разделить (пусто: без плана)',c.pn||''],['ps','Долг: платить с месяца',c.ps||mkey(M.y,M.m),monthOpts()],['pw',c.h?'Новый пароль (пусто: оставить, «-»: убрать)':'Пароль (по желанию)'],...(id?[['x','Удалить?','0',[['0','Нет'],['1','Да, деньги вернуть в свободные']]]]:[])],v=>{
+  form(id?'Настроить':'Новая категория',[['n','Название',c.n],['e','Значок',c.e],['s','Тип',c.s?'1':c.d?'2':'0',[['0','Полочка для трат'],['1','Заначка'],['2','Долг']]],['u','Подкатегории (через запятую)',(c.u||[]).join(', ')],['g','Цель заначки или сумма долга, €',c.g?c.g/100:''],['lm','Лимит трат на месяц, € (пусто: без лимита)',c.lm?c.lm/100:''],['pn','На сколько месяцев разделить долг (пусто: без плана)',c.pn&&!c.pa?c.pn:'',null,'dbt'],['pa','Или: сколько платить в месяц, € (тогда месяцы посчитаются сами)',c.pa?c.pa/100:'',null,'dbt'],['ps','Платить с месяца',c.ps||mkey(M.y,M.m),monthOpts(),'dbt'],['pw',c.h?'Новый пароль (пусто: оставить, «-»: убрать)':'Пароль (по желанию)'],...(id?[['x','Удалить?','0',[['0','Нет'],['1','Да, деньги вернуть в свободные']]]]:[])],v=>{
    if(v.x==='1'){const b=bal(id);if(b)op(id,'free',b,'удаление категории');S.c=S.c.filter(y=>y.id!==id);return}
    if(!v.n.trim())return 'Введите название';
-   const n={id:id||'c'+Date.now(),n:v.n.trim(),e:v.e||'⭐',s:v.s==='1',d:v.s==='2',lm:Math.max(0,cents(v.lm)),pn:v.s==='2'?Math.max(0,parseInt(v.pn)||0):0,ps:v.ps,g:Math.max(0,cents(v.g)),h:v.pw==='-'?'':v.pw?hash(v.pw):c.h,u:v.u.split(',').map(x=>x.trim()).filter(Boolean)};
+   const g0=cents(v.g),pa0=v.s==='2'?cents(v.pa):0;
+   const n={id:id||'c'+Date.now(),n:v.n.trim(),e:v.e||'⭐',s:v.s==='1',d:v.s==='2',lm:Math.max(0,cents(v.lm)),pn:v.s==='2'?(pa0>0&&g0>0?Math.ceil(g0/pa0):Math.max(0,parseInt(v.pn)||0)):0,pa:pa0>0?pa0:0,ps:v.ps,g:Math.max(0,cents(v.g)),h:v.pw==='-'?'':v.pw?hash(v.pw):c.h,u:v.u.split(',').map(x=>x.trim()).filter(Boolean)};
    const old=c.u||[];if(id&&old.length===n.u.length)S.o.forEach(o=>{const i=old.indexOf(o.s);if(o.f===id&&i>=0)o.s=n.u[i]});
    if(id)Object.assign(cat(id),n);else S.c.push(n);open[n.id]=!v.pw})},
  unlock(id){const c=cat(id);form('Пароль: '+c.n,[['pw','Пароль (забыли? введите СБРОС: категория удалится, деньги вернутся в свободные)']],v=>{
