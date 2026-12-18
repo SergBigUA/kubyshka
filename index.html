@@ -62,7 +62,7 @@ const fresh=()=>({c:[['🛒','Продукты'],['🏠','Жильё'],['🚗','
 let S=fresh(),canSave=true,open={},M=null,Y=new Date().getFullYear();
 const MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 const ask=()=>navigator.credentials.get({publicKey:{challenge:rnd(),allowCredentials:[{type:'public-key',id:unb(S.fp)}],userVerification:'required'}});
-let sec={},hq='',hc='',sh={},n=0,authed=false,cfg=false,picking=false,showC=false,showH=false;
+let xp={},sec={},hq='',hc='',sh={},n=0,authed=false,cfg=false,picking=false,showC=false,showH=false;
 const BG='kubyshka_bg',b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),unb=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),rnd=()=>crypto.getRandomValues(new Uint8Array(32));
 const getBg=()=>{try{return localStorage.getItem(BG)||''}catch(e){return ''}};
 const say=t=>{const m=$('msg');if(m)m.textContent=t};
@@ -110,7 +110,7 @@ function render(){
   const pct=Math.max(0,Math.min(100,100*(c.d?inn/(c.g||1):b/(c.s&&c.g?c.g:b+spent||1))));
   const lim=c.lm?(spent>c.lm?`<span class="tag bad">Лимит превышен на ${fmt(spent-c.lm)}</span>`:`<span class="tag ${spent>=c.lm*.8?'warn':'ok'}">Лимит ${fmt(c.lm)}: осталось ${fmt(c.lm-spent)}</span>`):'';
   const info=c.d?`<div class="spent"><small>Должен</small>${fmt(c.g)}</div><div class="row" style="margin-top:10px"><div class="spent" style="--c:#35d6a0"><small>Положил</small>${fmt(inn)}</div><div class="spent" style="--c:#ffc933"><small>Осталось</small>${fmt(Math.max(0,c.g-inn))}</div></div>${plan}`:c.s?`<div class="spent"><small>${c.g?'Цель '+fmt(c.g)+', '+Math.round(pct)+'%':'Накоплено'}</small>${fmt(b)}</div>`:`<div class="spent"><small>Потрачено за месяц</small>${fmt(spent)}</div>${lim}`;
-  return `<div class="shelf" style="--c:${col}"><div class="line"><b>${esc(c.e)} ${esc(c.n)}</b><b class="${b<0&&!c.d?'neg':''}">${c.d?'осталось '+fmt(Math.max(0,c.g-inn)):fmt(b)}</b></div><div class="bar"><i style="width:${pct}%"></i></div><div class="btns">${c.d?'':`<button data-a="buy" data-id="${esc(c.id)}">Списание</button>`}${S.fb&&!c.d?`<button data-a="fill" data-id="${esc(c.id)}">Пополнить</button>`:''}${c.h?`<button data-a="lock" data-id="${esc(c.id)}" aria-label="Закрыть паролем">🔒</button>`:''}<button data-a="edit" data-id="${esc(c.id)}" aria-label="Настроить">⚙️</button></div>${info}${c.s?`<div class="row"><button data-a="sh" data-id="${esc(c.id)}">История заначки ${sh[c.id]?'▲':'▼'}</button></div>${sh[c.id]?stashLog(c.id):''}`:''}</div>`};
+  return `<div class="shelf" style="--c:${col}"><div data-a="xp" data-id="${esc(c.id)}" role="button" aria-expanded="${!!xp[c.id]}" style="cursor:pointer"><div class="line"><b>${esc(c.e)} ${esc(c.n)}${c.lm&&spent>c.lm?' ⚠️':''} ${xp[c.id]?'▲':'▼'}</b><b class="${b<0&&!c.d?'neg':''}">${c.d?'осталось '+fmt(Math.max(0,c.g-inn)):fmt(b)}</b></div><div class="bar"><i style="width:${pct}%"></i></div></div>${xp[c.id]?`<div class="btns">${c.d?'':`<button data-a="buy" data-id="${esc(c.id)}">Списание</button>`}${S.fb&&!c.d?`<button data-a="fill" data-id="${esc(c.id)}">Пополнить</button>`:''}${c.h?`<button data-a="lock" data-id="${esc(c.id)}" aria-label="Закрыть паролем">🔒</button>`:''}<button data-a="edit" data-id="${esc(c.id)}" aria-label="Настроить">⚙️</button></div>${info}${c.s?`<div class="row"><button data-a="sh" data-id="${esc(c.id)}">История заначки ${sh[c.id]?'▲':'▼'}</button></div>${sh[c.id]?stashLog(c.id):''}`:''}`:''}</div>`};
  const secBtn=(k,t,v)=>`<div class="row"><button data-a="sec" data-id="${k}" aria-expanded="${!!sec[k]}">${t} · ${v} ${sec[k]?'▲':'▼'}</button></div>`;
  const shelfSum=S.c.filter(c=>!c.s&&!c.d&&!locked(c)).reduce((s,c)=>s+bal(c.id),0),debtLeft=S.c.filter(c=>c.d&&!locked(c)).reduce((s,c)=>s+Math.max(0,c.g-paidTo(c.id)),0);
  const list=f=>S.c.map((c,i)=>f(c)?shelf(c,i):'').join('');
@@ -232,6 +232,7 @@ const act={
  now(){sync()},
  off(){setCfg(null);status='';render()},
  connect(){form('Подключить синхронизацию',[['pwt','Ключ доступа GitHub (только gist)'],['pw','Пароль шифрования (на всех устройствах одинаковый, от 8 знаков)']],v=>{if(!v.pwt.trim())return 'Вставьте ключ доступа';if(v.pw.length<8)return 'Пароль короче 8 знаков';setCfg({t:v.pwt.trim(),p:v.pw});setTimeout(()=>{render();sync()})},'Подключить')},
+ xp(id){xp[id]=!xp[id];render()},
  sec(k){sec[k]=!sec[k];render()},
  tfb(){S.fb=!S.fb;save();render()},
  dist(){const free=bal('free'),list=S.c.filter(c=>!(c.d&&Math.max(0,c.g-paidTo(c.id))===0)),dd=drafts.dist||{};
